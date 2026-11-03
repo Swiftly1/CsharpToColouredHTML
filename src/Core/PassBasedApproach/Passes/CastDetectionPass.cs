@@ -39,6 +39,12 @@ internal class CastDetectionPass : Pass
             if (!Walker.CurrentNode.IsChain && Walker.CurrentText == "(")
                 isValid = true;
 
+            // test.Add((Control) this.re);
+            if (!Walker.CurrentNode.IsChain &&
+                Walker.CC == ClassificationTypeNames.Keyword &&
+                Walker.CurrentText == "this")
+                isValid = true;
+
             if (!isValid)
                 continue;
 
