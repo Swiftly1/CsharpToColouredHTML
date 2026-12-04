@@ -25,17 +25,8 @@ internal class ReturnTypePass(SharedPassContext ctx) : Pass(ctx)
 
             if (Walker.MoveNext())
             {
-                if (Walker.CurrentNode.IsChain)
-                {
-                    var exprEnumeration = new NodeEnumerationHelper(Walker.CurrentNode.Nodes);
-                    var expressionWalker = new ExpressionWalker(exprEnumeration, Context);
-                    expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
-                }
-                else
-                {
-                    var expressionWalker = new ExpressionWalker(Walker, Context);
-                    expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
-                }
+                var expressionWalker = new ExpressionWalker(Walker, Context);
+                expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
             }
         } while (Walker.MoveNext());
 

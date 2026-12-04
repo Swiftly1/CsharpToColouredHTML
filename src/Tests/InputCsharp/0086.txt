@@ -1,0 +1,1 @@
+﻿var a = q + 2 + asd() + 5 + vdf("dfd", 6) + (new asd2(5)).asd + new Namespace.Class(6).val + Namespace.Class.Property;

@@ -19,6 +19,7 @@ internal class HeuristicsGenerator
             return new List<NodeAfterProcessing>();
 
         var chained = NodeChaining.ChainNodes(input, _Hints);
+
         var pm = PassManager.CreateDefault(_Hints);
 
         pm.RunPasses(chained);

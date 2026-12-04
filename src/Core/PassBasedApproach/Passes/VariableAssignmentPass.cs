@@ -28,25 +28,12 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
             if (!Walker.MoveNext())
                 continue;
 
-            var isNew = Walker.CurrentText.EqualsAnyOf("new");
-
             // Test test = new Test();
             // Perform marking if this ISNT "new" instance, because "new" instances should
             // be already marked in NewInstancesPass
-            if (!isNew)
-            {
-                if (Walker.CurrentNode.IsChain)
-                {
-                    var exprEnumeration = new NodeEnumerationHelper(Walker.CurrentNode.Nodes);
-                    var expressionWalker = new ExpressionWalker(exprEnumeration, Context);
-                    expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
-                }
-                else
-                {
-                    var expressionWalker = new ExpressionWalker(Walker, Context);
-                    expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
-                }
-            }
+
+            var expressionWalker = new ExpressionWalker(Walker, Context);
+            expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
 
             var afterIndex = Walker.CurrentIndex;
             // int a = 5>>;<< anchor index
@@ -75,7 +62,8 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
                 Walker.CurrentIndex = assignmentIndex - 1;
                 if (!Walker.CurrentNode.IsChain)
                 {
-                    Context.MarkNodeAs(Walker.CurrentNode, Context.NameResolver.ResolveVariable(Walker.CurrentNode));
+                    var resolve = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
+                    Context.MarkNodeAs(Walker.CurrentNode, resolve.Colour);
                 }
             }
 

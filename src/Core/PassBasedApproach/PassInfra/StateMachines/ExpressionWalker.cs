@@ -1,19 +1,26 @@
-﻿using System;
-using CsharpToColouredHTML.Core.Miscs;
+﻿using CsharpToColouredHTML.Core.Miscs;
 using CsharpToColouredHTML.Core.Nodes;
 using Microsoft.CodeAnalysis.Classification;
-using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Helpers;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Enumeration;
 
 namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
 
+public enum ExpressionHint
+{
+    Method,
+    Type,
+    Default
+}
+
 public enum ExpressionWalkState
 {
     Chain,
-    DotOrEnd,
-    Operator,
+    OperatorOrEnd,
     Generics,
+    CallParameters,
+    ParamChain,
 }
+
 
 public enum ExpressionWalkMode
 {
@@ -24,7 +31,7 @@ public enum ExpressionWalkMode
 
 internal class ExpressionWalker
 {
-    public NodeEnumerationHelper Walker { get; }
+    public NodeEnumerationHelper Walker { get; private set; }
 
     public SharedPassContext Context { get; }
 
@@ -36,377 +43,308 @@ internal class ExpressionWalker
 
     public bool ConsumeExpressionAhead(ExpressionWalkState initialState, ExpressionWalkMode mode, bool markIt = true)
     {
-        Logger.Info($"ConsumeExpressionAhead '{Walker.CurrentText}'", 3);
-
-        if (!ExpressionHasValidIdentifier(Walker.CurrentNode))
-            return false;
-
         var foundColours = new List<(Node Node, string Colour)>();
 
-        var previousStates = new List<ExpressionWalkState>();
         var currentState = initialState;
-        var isRootFound = mode == ExpressionWalkMode.FromTheMiddle;
         var parenthesisCounter = 0;
 
         do
         {
-            if (Walker.CurrentText == ";")
-            {
-                foundColours.Add((Walker.CurrentNode, NodeColors.Punctuation));
-                Walker.MoveBehind();
-                break;
-            }
+            var current = Walker.CurrentNode;
 
-            if (Walker.CurrentText == "(")
+            if (IsSpecificText(current, ";"))
+                break;
+
+            if (IsSpecificText(current, "("))
                 parenthesisCounter++;
 
-            if (Walker.CurrentText == ")")
+            if (IsSpecificText(current, ")"))
                 parenthesisCounter--;
 
-            var insideFunctionCall = parenthesisCounter > 0;
-
-            previousStates.Add(currentState);
+            if (parenthesisCounter < 0)
+                break;
 
             if (currentState == ExpressionWalkState.Chain)
             {
-                if (!isRootFound)
+                var hasNext = Walker.TryPeekAhead(out var next);
+
+                if (!hasNext)
                 {
-                    if (Walker.CC == ClassificationTypeNames.LocalName)
+                    if (IsSpecificText(current, "new"))
                     {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.LocalName));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
+                        foundColours.Add((current, NodeColors.Keyword));
+                        break;
                     }
-                    else if (Walker.CC == ClassificationTypeNames.ConstantName)
+                    else if (IsOperator(current))
                     {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.ConstantName));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
+                        foundColours.Add((current, NodeColors.Operator));
+                        break;
                     }
-                    else if (Walker.CC == ClassificationTypeNames.FieldName)
+                    else if (HasValidClassification(current))
                     {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.FieldName));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
+                        Classify(current, ExpressionHint.Default, foundColours);
+                        break;
                     }
-                    else if (Walker.CC == ClassificationTypeNames.PropertyName)
+                    else
                     {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.PropertyName));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
+                        throw new Exception("Unhandled case");
+                        break;
                     }
-                    else if (Walker.CC == ClassificationTypeNames.ParameterName)
+                }
+                else if (IsSpecificText(current, "new"))
+                {
+                    // new()
+                    if (IsSpecificText(next, "("))
                     {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.PropertyName));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
+                        currentState = ExpressionWalkState.CallParameters;
+                        continue;
                     }
-                    else if (Walker.CC == ClassificationTypeNames.StringLiteral)
+
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else if (IsOperator(current))
+                {
+                    foundColours.Add((current, NodeColors.Operator));
+                    currentState = ExpressionWalkState.OperatorOrEnd;
+                    continue;
+                }
+                else if (HasValidClassification(current))
+                {
+                    var approach = ExpressionHint.Default;
+
+                    var prevIsNew = Walker.TryPeekBehind(out var prev) && IsSpecificText(prev, "new");
+
+                    if (prevIsNew)
                     {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.String));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.MethodName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.Method));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.ClassName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.Class));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.StructName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.Struct));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.Keyword)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.Keyword));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = false;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.Identifier)
-                    {
-                        isRootFound = true;
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        if (Walker.TryPeekAhead(out var next))
+                        if (IsSpecificText(next, "(") || IsSpecificText(next, "{") || IsSpecificText(next, "<"))
                         {
-                            if (next.Text == "(")
-                            {
-                                foundColours.Add((Walker.CurrentNode, NodeColors.Method));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else if (next.Text == ".")
-                            {
-                                var colour = string.Empty;
-
-                                if (Walker.TryPeekAhead(out var next2, 2))
-                                {
-                                    if (next2.ClassificationType == ClassificationTypeNames.MethodName)
-                                    {
-                                        colour = Context.NameResolver.ResolveUnkownName(Walker.CurrentNode);
-                                    }
-                                    else if (next2.ClassificationType.EqualsAnyOf(
-                                        ClassificationTypeNames.ClassName,
-                                        ClassificationTypeNames.RecordClassName,
-                                        ClassificationTypeNames.RecordStructName,
-                                        ClassificationTypeNames.StructName))
-                                    {
-                                        colour = NodeColors.Namespace;
-                                    }
-                                    else if (mode == ExpressionWalkMode.Default)
-                                    {
-                                        colour = Context.NameResolver.ResolveUnkownName(Walker.CurrentNode);
-                                    }
-                                    else
-                                    {
-                                        colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-                                    }
-                                }
-                                else
-                                {
-                                    if (mode == ExpressionWalkMode.Default)
-                                    {
-                                        colour = Context.NameResolver.ResolveUnkownName(Walker.CurrentNode);
-                                    }
-                                    else
-                                    {
-                                        colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-                                    }
-                                }
-
-                                if (colour == NodeColors.Namespace)
-                                    isRootFound = false;
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else if (next.Text == ",")
-                            {
-                                var colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else if (next.Text == ")")
-                            {
-                                var colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else if (next.Text == "}")
-                            {
-                                var colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else if (next.Text == "<" && next.ClassificationType == ClassificationTypeNames.Punctuation)
-                            {
-                                var colour = Context.NameResolver.ResolveClassOrStructName(Walker.CurrentNode);
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.Generics;
-                            }
-                            else if (next.Text == ";")
-                            {
-                                var colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-
-                                if (mode == ExpressionWalkMode.DelegateRegistrationUnregistration && foundColours.Count == 0)
-                                {
-                                    if (NameResolver.SoundsLikeEventOrHandler(Walker.CurrentText))
-                                    {
-                                        colour = NodeColors.Method;
-                                    }
-                                }
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else if (next.Text == "[")
-                            {
-                                var colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else if (next.ClassificationType == ClassificationTypeNames.Operator)
-                            {
-                                var colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.Operator;
-                            }
-                            else
-                            {
-                                var colour = string.Empty;
-
-                                if (mode == ExpressionWalkMode.Default)
-                                {
-                                    colour = Context.NameResolver.ResolveUnkownName(Walker.CurrentNode);
-                                }
-                                else
-                                {
-                                    colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-                                }
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                        }
-                        else
-                        {
-                            foundColours.Add((Walker.CurrentNode, Context.NameResolver.ResolveVariable(Walker.CurrentNode)));
-                            currentState = ExpressionWalkState.Chain;
+                            approach = ExpressionHint.Type;
                         }
                     }
+                    else
+                    {
+                        if (IsSpecificText(next, "("))
+                        {
+                            approach = ExpressionHint.Method;
+                        }
+                    }
+
+                    Classify(current, approach, foundColours);
+
+                    // if 'abc()' then expect operator, else
+                    // abc(5) expect chain
+                    currentState = approach == ExpressionHint.Method ?
+                         ExpressionWalkState.CallParameters :
+                         ExpressionWalkState.OperatorOrEnd;
+
+                    continue;
+                }
+                else if (IsSpecificText(current, "("))
+                {
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
                 }
                 else
                 {
-                    if (Walker.CC == ClassificationTypeNames.FieldName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.FieldName));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.PropertyName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.PropertyName));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.MethodName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.Method));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.ClassName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.Class));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    else if (Walker.CC == ClassificationTypeNames.StructName)
-                    {
-                        foundColours.Add((Walker.CurrentNode, NodeColors.Struct));
-                        currentState = ExpressionWalkState.DotOrEnd;
-                        isRootFound = true;
-                    }
-                    if (Walker.CC == ClassificationTypeNames.Identifier)
-                    {
-                        if (Walker.TryPeekAhead(out var next))
-                        {
-                            if (next.Text == "(")
-                            {
-                                foundColours.Add((Walker.CurrentNode, NodeColors.Method));
-                                currentState = ExpressionWalkState.DotOrEnd;
-                            }
-                            else
-                            {
-                                var colour = string.Empty;
-
-                                // const int R = 5;
-                                // using (R.r.ProfilerMarkers())
-                                // ---------^
-                                if (Walker.TryPeekBehind(out var previous) && previous.Text == ".")
-                                {
-                                    colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-
-                                    if (!new[] { NodeColors.PropertyName, NodeColors.FieldName, NodeColors.ConstantName }.Contains(colour))
-                                    {
-                                        colour = NodeColors.PropertyName;
-                                    }
-                                }
-                                else
-                                {
-                                    colour = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
-                                }
-
-                                foundColours.Add((Walker.CurrentNode, colour));
-                            }
-                        }
-                        else
-                        {
-                            foundColours.Add((Walker.CurrentNode, NodeColors.PropertyName));
-                        }
-                        currentState = ExpressionWalkState.DotOrEnd;
-                    }
-                }
-            }
-            else if (currentState == ExpressionWalkState.DotOrEnd)
-            {
-                if (Walker.CurrentText == ".")
-                {
-                    foundColours.Add((Walker.CurrentNode, NodeColors.Operator));
-                    currentState = ExpressionWalkState.Chain;
-                }
-                else if (Walker.CurrentText == "," && insideFunctionCall)
-                {
-                    foundColours.Add((Walker.CurrentNode, NodeColors.Punctuation));
-                    currentState = ExpressionWalkState.Chain;
-                    isRootFound = false;
-                }
-                else if (Walker.CurrentText == "(")
-                {
-                    foundColours.Add((Walker.CurrentNode, NodeColors.Punctuation));
-                    currentState = ExpressionWalkState.Chain;
-                    isRootFound = false;
-                }
-                else if (Walker.CurrentText == "<")
-                {
-                    foundColours.Add((Walker.CurrentNode, NodeColors.Punctuation));
-                    currentState = ExpressionWalkState.Chain;
-                }
-                else if (Walker.CurrentText == ">")
-                {
-                    foundColours.Add((Walker.CurrentNode, NodeColors.Punctuation));
-                    currentState = ExpressionWalkState.DotOrEnd;
-                }
-                else
-                {
-                    Walker.MoveBehind();
                     break;
                 }
             }
-            else if (currentState == ExpressionWalkState.Generics)
+            else if (currentState == ExpressionWalkState.OperatorOrEnd)
             {
-                if (Walker.CurrentText == "<")
-                    Walker.MoveNext();
+                if (IsSpecificText(current, ","))
+                {
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else if (IsSpecificText(current, "("))
+                {
+                    if (Walker.TryPeekAhead(out var next) && IsSpecificText(next, ")"))
+                    {
+                        currentState = ExpressionWalkState.OperatorOrEnd;
+                    }
+                    else
+                    {
+                        currentState = ExpressionWalkState.Chain;
+                    }
+                    continue;
+                }
+                else if (IsSpecificText(current, ")"))
+                {
+                    currentState = ExpressionWalkState.OperatorOrEnd;
+                    continue;
+                }
+                else if (IsOperator(current))
+                {
+                    foundColours.Add((current, NodeColors.Operator));
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            else if (currentState == ExpressionWalkState.CallParameters)
+            {
+                if (IsSpecificText(current, "("))
+                {
+                    if (Walker.TryPeekAhead(out var next) && IsSpecificText(next, ")"))
+                        currentState = ExpressionWalkState.OperatorOrEnd;
+                    else
+                        currentState = ExpressionWalkState.Chain;
 
-                var typeWalker = new TypeWalker(Walker, Context);
-                typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsName, TypeWalkMode.MustBeType);
-                currentState = ExpressionWalkState.DotOrEnd;
+                    continue;
+                }
+                else if (IsSpecificText(current, ")"))
+                {
+                    currentState = ExpressionWalkState.OperatorOrEnd;
+                    continue;
+                }
+                else
+                {
+                    break;
+                }
             }
-            else if (currentState == ExpressionWalkState.Operator)
-            {
-                if (!Walker.CurrentText.EqualsAnyOf(NameResolver.Operators.ToArray()))
-                    throw new NotImplementedException($"Expected operator, but got '{Walker.CurrentText}'.");
 
-                foundColours.Add((Walker.CurrentNode, NodeColors.Operator));
-                currentState = ExpressionWalkState.Chain;
-            }
-            else
-            {
-                throw new NotImplementedException("State is not handled.");
-            }
         } while (Walker.MoveNext());
 
         foreach (var entry in foundColours)
-        {
             Context.MarkNodeAs(entry.Node, entry.Colour);
-        }
 
         return foundColours.Any();
     }
 
-    private readonly string[] _validExpressionNameClassifications =
+    private bool Classify(Node node, ExpressionHint hint, List<(Node Node, string Colour)> foundColours)
+    {
+        if (node.IsChain)
+        {
+            return ClassifyChain(node.Nodes, hint, foundColours);
+        }
+        else
+        {
+            if (hint == ExpressionHint.Type)
+            {
+                var result = Context.NameResolver.TryResolveClassOrStructName(node);
+                foundColours.Add((node, result.Color));
+                return true;
+            }
+            else if (hint == ExpressionHint.Method)
+            {
+                foundColours.Add((node, NodeColors.Method));
+                return true;
+            }
+            else
+            {
+                var result = Context.NameResolver.ResolveVariable(node);
+                foundColours.Add((node, result.Colour));
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool ClassifyChain(List<Node> nodes, ExpressionHint hint, List<(Node Node, string Colour)> foundColours)
+    {
+        var initialAmount = foundColours.Count;
+
+        var justNames = nodes.Where(x => !x.Text.Contains('.')).ToList();
+        var last = justNames.Last();
+
+        if (hint == ExpressionHint.Method)
+        {
+            foundColours.Add((last, NodeColors.Method));
+        }
+        else if (hint == ExpressionHint.Type)
+        {
+            var result = Context.NameResolver.ResolveClassOrStructName(last);
+            foundColours.Add((last, result));
+        }
+        else
+        {
+            var result = Context.NameResolver.ResolveVariable(last);
+            foundColours.Add((last, result.Colour));
+        }
+
+        var remaining = justNames.SkipLast(1).ToList();
+
+        var rootId = remaining.Last().Id;
+
+        var rootIsClassified = false;
+        if (hint != ExpressionHint.Type)
+        {
+            foreach (var item in remaining.Select(x => x).Reverse())
+            {
+                var result1 = Context.NameResolver.TryResolveClassOrStructName(item);
+
+                if (result1.Success)
+                {
+                    rootId = item.Id;
+                    foundColours.Add((item, result1.Color));
+                    rootIsClassified = true;
+                }
+                else
+                {
+                    var result2 = Context.NameResolver.IsAlreadyClassifiedExpression(item);
+                    if (result2.Success)
+                    {
+                        rootId = item.Id;
+                        foundColours.Add((item, result2.Color));
+                        rootIsClassified = true;
+                    }
+                }
+            }
+        }
+
+        if (hint == ExpressionHint.Type)
+        {
+            // TODO: Nested types :|
+            foreach (var item in remaining)
+                foundColours.Add((item, NodeColors.Namespace));
+        }
+        else
+        {
+            bool namespacePart = true;
+            foreach (var item in remaining)
+            {
+                if (item.Id == rootId)
+                {
+                    if (!rootIsClassified)
+                    {
+                        var unknownResult = Context.NameResolver.ResolveUnkownName(item);
+                        foundColours.Add((item, unknownResult));
+                    }
+                    namespacePart = false;
+                    continue;
+                }
+
+                if (namespacePart)
+                {
+                    foundColours.Add((item, NodeColors.Namespace));
+                }
+                else
+                {
+                    foundColours.Add((item, NodeColors.PropertyName));
+                }
+            }
+        }
+
+        return foundColours.Count == justNames.Count;
+    }
+
+
+    private readonly string[] _typeValidCCs =
+    [
+        ClassificationTypeNames.ClassName,
+        ClassificationTypeNames.RecordClassName,
+        ClassificationTypeNames.StructName,
+        ClassificationTypeNames.RecordStructName,
+        ClassificationTypeNames.InterfaceName,
+        ClassificationTypeNames.Identifier,
+    ];
+
+    private readonly string[] _expressionValidCCs =
     [
         ClassificationTypeNames.NamespaceName,
         ClassificationTypeNames.LocalName,
@@ -417,20 +355,33 @@ internal class ExpressionWalker
         ClassificationTypeNames.ParameterName,
         ClassificationTypeNames.MethodName,
         ClassificationTypeNames.StringLiteral,
+        ClassificationTypeNames.NumericLiteral,
     ];
+
+    private bool IsOperator(Node node) => !node.IsChain &&
+        node
+        .ClassificationType
+        .EqualsAnyOf(ClassificationTypeNames.Operator, ClassificationTypeNames.OperatorOverloaded);
+
+    private bool IsSpecificText(Node node, string text) => !node.IsChain && node.Text == text;
+
+    private bool HasValidClassification(Node node) => (!node.IsChain && _expressionValidCCs.Contains(node.ClassificationType)) ||
+        (node.IsChain && HasValidClassification(node.Nodes[0]));
+
+    private bool HasValidKeyword(Node node) => !node.IsChain && node.Text.EqualsAnyOf("new", "out", "var", "ref", "this", "null");
+
+    private bool IsBuiltInType(Node node) => !node.IsChain && Context.Hints.BuiltInTypes.Contains(node.Text);
 
     public bool ExpressionHasValidIdentifier(Node node)
     {
-        if (_validExpressionNameClassifications.Contains(node.ClassificationType))
+        if (HasValidClassification(node))
             return true;
 
-        if (node.Text.EqualsAnyOf("out", "var", "ref", "this", "null"))
+        if (HasValidKeyword(node))
             return true;
 
         if (node.ClassificationType == ClassificationTypeNames.Keyword)
-        {
-            return Context.Hints.BuiltInTypes.Contains(node.Text);
-        }
+            return IsBuiltInType(node);
 
         return false;
     }

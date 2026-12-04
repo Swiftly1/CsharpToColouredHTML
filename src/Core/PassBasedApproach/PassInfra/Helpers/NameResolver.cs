@@ -10,7 +10,7 @@ internal class NameResolver
 
     public NameResolver(SharedPassContext sharedPassContext)
     {
-        this.Context = sharedPassContext;
+        Context = sharedPassContext;
     }
 
     public bool IsPopularEnum(string text)
@@ -34,7 +34,7 @@ internal class NameResolver
 
     public static bool NameLikeInterface(string text)
     {
-        return text.StartsWith("I") && text.Length > 1 && char.IsUpper(text[1]);
+        return text.StartsWith('I') && text.Length > 1 && char.IsUpper(text[1]);
     }
 
     public static bool IsValidClassOrStructName(string text, bool ignoreCase = false)
@@ -109,98 +109,57 @@ internal class NameResolver
         };
     }
 
-    public void MarkLastElementOfChainAsClassOrStruct(Node type)
-    {
-        if (type.IsChain)
-        {
-            var last = type.Nodes.Last();
-            Context.MarkNodeAs(last, ResolveClassOrStructName(last));
-
-            foreach (var ns in type.Nodes.SkipLast(1))
-            {
-                if (ns.ClassificationType == ClassificationTypeNames.Operator)
-                {
-                    Context.MarkNodeAs(ns, NodeColors.Operator);
-                }
-                else
-                {
-                    Context.MarkNodeAs(ns, NodeColors.Namespace);
-                }
-            }
-        }
-        else
-        {
-            Context.MarkNodeAs(type, ResolveClassOrStructName(type));
-        }
-    }
-
     public string ResolveUnkownName(Node node)
     {
-        var result = CheckIfLooksLikeVariable(node);
+        var result = ResolveVariable(node);
 
-        if (result.IsVariable)
-            return result.Value;
+        if (result.Success)
+            return result.Colour;
 
         var checkResult = IsAlreadyClassifiedExpression(node);
 
         if (checkResult.Success)
-            return checkResult.Value;
-
-        if (Context.FoundNamespaces.Contains(node.Text) ||
-            Context.FoundNamespaceParts.Contains(node.Text))
-            return NodeColors.Namespace;
+            return checkResult.Color;
 
         return ResolveClassOrStructName(node);
     }
 
-    public (bool IsVariable, string Value) CheckIfLooksLikeVariable(Node node)
+    public string ResolveClassOrStructName(Node node)
     {
-        if (Context.FoundProperties.Contains(node.Text))
-            return (IsVariable: true, Value: ResolveVariable(node));
-
-        if (Context.FoundFields.Contains(node.Text))
-            return (IsVariable: true, Value: ResolveVariable(node));
-
-        if (node.Text.StartsWith("_"))
-            return (IsVariable: true, Value: ResolveVariable(node));
-
-        if (!node.Text.FirstCharIsUpper())
-            return (IsVariable: true, Value: ResolveVariable(node));
-
-        return (IsVariable: false, Value: string.Empty);
+        return TryResolveClassOrStructName(node).Color;
     }
 
-    public string ResolveClassOrStructName(Node node)
+    public (bool Success, string Color) TryResolveClassOrStructName(Node node)
     {
         var checkResult = IsAlreadyClassOrStruct(node);
 
         if (checkResult.Success)
-            return checkResult.Value;
+            return checkResult;
 
         var text = node.Text;
 
         if (IsPopularStruct(text))
-            return NodeColors.Struct;
+            return (true, NodeColors.Struct);
 
         if (IsPopularClass(text))
-            return NodeColors.Class;
+            return (true, NodeColors.Class);
 
         if (IsPopularEnum(text) || text.EndsWith("Enum"))
-            return NodeColors.EnumName;
+            return (true, NodeColors.EnumName);
 
         if (Context.FoundClasses.Contains(text))
-            return NodeColors.Class;
+            return (true, NodeColors.Class);
 
         if (Context.FoundStructs.Contains(text))
-            return NodeColors.Struct;
+            return (true, NodeColors.Struct);
 
         if (NameLikeInterface(text))
-            return NodeColors.Interface;
+            return (true, NodeColors.Interface);
 
         if (Context.Hints.BuiltInTypes.Contains(text))
-            return NodeColors.Keyword;
+            return (true, NodeColors.Keyword);
 
-        return NodeColors.Class;
+        return (false, NodeColors.Class);
     }
 
     private static (bool Success, string Value) IsAlreadyClassOrStruct(Node node)
@@ -223,60 +182,57 @@ internal class NameResolver
         return (Success: false, Value: string.Empty);
     }
 
-    public string ResolveVariable(Node node, bool hint_IsClass = false)
+    public (bool Success, string Colour) ResolveVariable(Node node)
     {
         var checkResult = IsAlreadyClassifiedExpression(node);
 
         if (checkResult.Success)
-            return checkResult.Value;
+            return (true, checkResult.Color);
 
         var text = node.Text;
 
-        if (Context.FoundLocalNames.Contains(text))
-            return NodeColors.LocalName;
+        if (text.StartsWith('_') || text.FirstCharIsUpper())
+            return (true, NodeColors.PropertyName);
 
-        if (Context.FoundProperties.Contains(text))
-            return NodeColors.PropertyName;
-
-        if (Context.FoundFields.Contains(text))
-            return NodeColors.FieldName;
-
-        if (text.FirstCharIsUpper())
-        {
-            if (hint_IsClass)
-            {
-                return ResolveClassOrStructName(node);
-            }
-            return NodeColors.PropertyName;
-        }
-
-        if (text.StartsWith("_"))
-            return NodeColors.PropertyName;
-
-        return NodeColors.LocalName;
+        return (false, NodeColors.PropertyName);
     }
 
-    private (bool Success, string Value) IsAlreadyClassifiedExpression(Node node)
+    public (bool Success, string Color) IsAlreadyClassifiedExpression(Node node)
     {
+        if (node.ClassificationType == ClassificationTypeNames.ParameterName)
+            return (Success: true, Color: NodeColors.ParameterName);
+
         if (node.ClassificationType == ClassificationTypeNames.LocalName)
-            return (Success: true, Value: NodeColors.LocalName);
+            return (Success: true, Color: NodeColors.LocalName);
 
         if (node.ClassificationType == ClassificationTypeNames.FieldName)
-            return (Success: true, Value: NodeColors.FieldName);
+            return (Success: true, Color: NodeColors.FieldName);
 
         if (node.ClassificationType == ClassificationTypeNames.PropertyName)
-            return (Success: true, Value: NodeColors.PropertyName);
+            return (Success: true, Color: NodeColors.PropertyName);
 
         if (node.ClassificationType == ClassificationTypeNames.ConstantName)
-            return (Success: true, Value: NodeColors.ConstantName);
+            return (Success: true, Color: NodeColors.ConstantName);
 
         if (node.ClassificationType == ClassificationTypeNames.NumericLiteral)
-            return (Success: true, Value: NodeColors.NumericLiteral);
+            return (Success: true, Color: NodeColors.NumericLiteral);
 
         if (node.ClassificationType == ClassificationTypeNames.StringLiteral)
-            return (Success: true, Value: NodeColors.String);
+            return (Success: true, Color: NodeColors.String);
 
-        return (Success: false, Value: string.Empty);
+        if (Context.FoundLocalNames.Contains(node.Text))
+            return (true, NodeColors.LocalName);
+
+        if (Context.FoundProperties.Contains(node.Text))
+            return (true, NodeColors.PropertyName);
+
+        if (Context.FoundFields.Contains(node.Text))
+            return (true, NodeColors.FieldName);
+
+        if (Context.FoundNamespaces.Contains(node.Text) || Context.FoundNamespaceParts.Contains(node.Text))
+            return (true, NodeColors.Namespace);
+
+        return (Success: false, Color: string.Empty);
     }
 
     public (bool Success, string Colour) IsAlreadyFound(string text)
@@ -297,15 +253,5 @@ internal class NameResolver
         }
 
         return (false, string.Empty);
-    }
-
-    public string FieldOrProperty(Node node)
-    {
-        var result = IsAlreadyClassifiedExpression(node);
-
-        if (result.Success)
-            return result.Value;
-
-        return NodeColors.PropertyName;
     }
 }

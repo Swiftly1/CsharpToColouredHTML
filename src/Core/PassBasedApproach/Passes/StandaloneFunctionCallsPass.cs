@@ -30,6 +30,15 @@ internal class StandaloneFunctionCallsPass(SharedPassContext ctx) : Pass(ctx)
                     continue;
             }
 
+            //do
+            //{
+            //    Walker.MoveNext();
+            //}
+            //while (!Walker.CurrentNode.IsChain && Walker.CurrentText == ".");
+
+            //if (!Walker.CurrentNode.IsChain || Walker.CurrentText != "(")
+            //    continue;
+
             if (!Walker.TryPeekAhead(out var next) || !next.Text.EqualsAnyOf("(", "."))
                 continue;
 

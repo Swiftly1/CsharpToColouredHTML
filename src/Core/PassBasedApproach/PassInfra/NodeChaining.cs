@@ -32,7 +32,6 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
             var chain = new List<Node>();
 
             var state = 0;
-            var genericsCounter = 0;
             for (int i = 0; i < nodes.Count; i++)
             {
                 var current = nodes[i];
@@ -52,43 +51,7 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
                 else
                 {
                     isChain = current.Text == ".";
-                    var isPunc = current.ClassificationType == ClassificationTypeNames.Punctuation;
-
-                    if (isPunc)
-                    {
-                        isChain |= current.Text.EqualsAnyOf("(", "[", "]");
-
-                        if (current.Text.Equals("<"))
-                        {
-                            genericsCounter++;
-                            isChain = true;
-                        }
-                        else if (current.Text.Equals(">"))
-                        {
-                            genericsCounter--;
-                            isChain = true;
-                        }
-
-                        if (genericsCounter > 0 && current.Text.Equals(","))
-                        {
-                            isChain = true;
-                        }
-                    }
-
-                    if (current.ClassificationType == ClassificationTypeNames.Keyword)
-                        isChain |= current.Text.EqualsAnyOf(hints.BuiltInTypes.ToArray());
-
-                    if (current.Text.EqualsAnyOf("]"))
-                        chainMustStop = true;
-
-                    if (current.ClassificationType == ClassificationTypeNames.Punctuation && current.Text.EqualsAnyOf(">", "["))
-                    {
-                        state = 1;
-                    }
-                    else
-                    {
-                        state = 0;
-                    }
+                    state = 0;
                 }
 
                 if (isChain)
