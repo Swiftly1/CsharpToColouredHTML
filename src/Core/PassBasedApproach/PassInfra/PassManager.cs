@@ -155,6 +155,7 @@ internal class PassManager
 
         // Casual Expressions
         pm.RegisterPass(new EventsRegistrationPass(pm.SharedPassContext));
+        pm.RegisterPass(new StandaloneExpressionsPass(pm.SharedPassContext));
         //pm.RegisterPass(new StandaloneFunctionCallsPass(pm.SharedPassContext));
         //pm.RegisterPass(new ExpressionsInTheMiddleOfOtherExpressionPass(pm.SharedPassContext));
         //pm.RegisterPass(new OperatorBeforeExpressionPass(pm.SharedPassContext));

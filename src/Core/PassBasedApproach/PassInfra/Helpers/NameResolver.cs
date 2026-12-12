@@ -109,9 +109,9 @@ internal class NameResolver
         };
     }
 
-    public string ResolveUnkownName(Node node)
+    public string ResolveUnkownName(Node node, bool propertyIfLowerCaseVariable)
     {
-        var result = ResolveVariable(node);
+        var result = ResolveVariable(node, propertyIfLowerCaseVariable);
 
         if (result.Success)
             return result.Colour;
@@ -182,7 +182,7 @@ internal class NameResolver
         return (Success: false, Value: string.Empty);
     }
 
-    public (bool Success, string Colour) ResolveVariable(Node node)
+    public (bool Success, string Colour) ResolveVariable(Node node, bool propertyIfLowerCase = false)
     {
         var checkResult = IsAlreadyClassifiedExpression(node);
 
@@ -191,8 +191,11 @@ internal class NameResolver
 
         var text = node.Text;
 
-        if (text.StartsWith('_') || text.FirstCharIsUpper())
+        if (text.StartsWith('_'))
             return (true, NodeColors.PropertyName);
+
+        if (!text.FirstCharIsUpper())
+            return (true, propertyIfLowerCase ? NodeColors.PropertyName : NodeColors.LocalName);
 
         return (false, NodeColors.PropertyName);
     }

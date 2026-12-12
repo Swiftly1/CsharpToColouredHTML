@@ -1,0 +1,48 @@
+﻿using CsharpToColouredHTML.Core.Nodes;
+using CsharpToColouredHTML.Core.Miscs;
+using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
+using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Enumeration;
+
+namespace CsharpToColouredHTML.Core.PassBasedApproach.Passes.StandaloneFunctionCalls;
+
+internal class StandaloneExpressionsPass(SharedPassContext ctx) : Pass(ctx)
+{
+    public override string Name { get => "StandaloneExpressionsPass"; }
+
+    private NodeEnumerationHelper? Walker { get; set; }
+
+    public override PassResult Run(List<Node> input)
+    {
+        Walker = new NodeEnumerationHelper(input);
+
+        do
+        {
+            if (!Walker.CurrentNode.IsChain)
+            {
+                if (Walker.CurrentText != "new" && Walker.CurrentNode.Colour != NodeColors.DefaultColour)
+                    continue;
+            }
+
+            if (Walker.TryPeekBehind(out var separator))
+            {
+                if (separator.IsChain)
+                    continue;
+
+                if (!separator.Text.EqualsAnyOf(";", "{", "}", ")", "else"))
+                    continue;
+            }
+
+            var isNew = Walker.CurrentText == "new";
+            var looksLikeExpression = Walker.TryPeekAhead(out var next) && next.IsChain || next.Text.EqualsAnyOf("(", ".");
+            var isValid = isNew || looksLikeExpression;
+
+            if (!isValid)
+                continue;
+
+            var expressionWalker = new ExpressionWalker(Walker, Context);
+            expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
+        } while (Walker.MoveNext());
+
+        return new PassResult();
+    }
+}

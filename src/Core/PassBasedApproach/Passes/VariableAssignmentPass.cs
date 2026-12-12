@@ -60,7 +60,12 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
             else if (diff == 1 && assignmentIndex > 1)
             {
                 Walker.CurrentIndex = assignmentIndex - 1;
-                if (!Walker.CurrentNode.IsChain)
+                if (Walker.CurrentNode.IsChain)
+                {
+                    var leftSideExpressionWalker = new ExpressionWalker(Walker, Context);
+                    leftSideExpressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
+                }
+                else
                 {
                     var resolve = Context.NameResolver.ResolveVariable(Walker.CurrentNode);
                     Context.MarkNodeAs(Walker.CurrentNode, resolve.Colour);

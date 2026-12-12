@@ -9,6 +9,7 @@ public enum ExpressionHint
 {
     Method,
     Type,
+    Property,
     Default
 }
 
@@ -113,7 +114,7 @@ internal class ExpressionWalker
                 {
                     var approach = ExpressionHint.Default;
 
-                    var prevIsNew = Walker.TryPeekBehind(out var prev) && IsSpecificText(prev, "new");
+                    var prevIsNew = Walker.TryPeekBehind(out var prevNew) && IsSpecificText(prevNew, "new");
 
                     if (prevIsNew)
                     {
@@ -127,6 +128,12 @@ internal class ExpressionWalker
                         if (IsSpecificText(next, "("))
                         {
                             approach = ExpressionHint.Method;
+                        }
+                        else
+                        {
+                            var prevIsDot = Walker.TryPeekBehind(out var prevDot) && IsSpecificText(prevDot, ".");
+                            if (prevIsDot)
+                                approach = ExpressionHint.Property;
                         }
                     }
 
@@ -236,7 +243,8 @@ internal class ExpressionWalker
             }
             else
             {
-                var result = Context.NameResolver.ResolveVariable(node);
+                var propertyIfLowerCase = hint == ExpressionHint.Property;
+                var result = Context.NameResolver.ResolveVariable(node, propertyIfLowerCase);
                 foundColours.Add((node, result.Colour));
                 return true;
             }
@@ -263,7 +271,8 @@ internal class ExpressionWalker
         }
         else
         {
-            var result = Context.NameResolver.ResolveVariable(last);
+            var propertyIfLowerCase = justNames.Count >= 2;
+            var result = Context.NameResolver.ResolveVariable(last, propertyIfLowerCase);
             foundColours.Add((last, result.Colour));
         }
 
@@ -305,14 +314,20 @@ internal class ExpressionWalker
         }
         else
         {
-            bool namespacePart = true;
+            bool namespacePart = hint != ExpressionHint.Property;
             foreach (var item in remaining)
             {
                 if (item.Id == rootId)
                 {
                     if (!rootIsClassified)
                     {
-                        var unknownResult = Context.NameResolver.ResolveUnkownName(item);
+                        var indexNo = justNames.IndexOf(item);
+
+                        var propertyIfLowerCaseVariable =
+                            (indexNo == 0 && hint == ExpressionHint.Property) ||
+                            (indexNo > 0);
+
+                        var unknownResult = Context.NameResolver.ResolveUnkownName(item, propertyIfLowerCaseVariable);
                         foundColours.Add((item, unknownResult));
                     }
                     namespacePart = false;

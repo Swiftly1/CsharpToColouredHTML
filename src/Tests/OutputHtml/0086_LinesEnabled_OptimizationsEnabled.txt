@@ -1,0 +1,6 @@
+
+<pre class="background">
+<table>
+<tbody>
+<tr><td class="line_no" line_no="1"></td><td class="code_column"><span class="keyword">var</span> <span class="localName">a</span> = <span class="localName">q</span> + <span class="numericLiteral">2</span> + <span class="method">asd</span>() + <span class="numericLiteral">5</span> + <span class="method">vdf</span>(<span class="string">&quot;dfd&quot;</span>, <span class="numericLiteral">6</span>) + (<span class="keyword">new</span> <span class="class">asd2</span>(<span class="numericLiteral">5</span>)).asd + <span class="keyword">new</span> Namespace.<span class="class">Class</span>(<span class="numericLiteral">6</span>).val + Namespace.<span class="class">Class</span>.Property;</td></tr></tbody>
+</table></pre>
