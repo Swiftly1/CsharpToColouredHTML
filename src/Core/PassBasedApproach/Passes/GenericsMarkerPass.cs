@@ -34,9 +34,9 @@ internal class GenericsMarkerPass(SharedPassContext ctx) : Pass(ctx)
                 var isNew = false;
                 var currentNodeIndexInChainedList = NodeFinder.FindNodeInChainedList(Walker.CurrentNode.Id, input);
 
-                if (currentNodeIndexInChainedList > 0)
+                if (currentNodeIndexInChainedList > 1)
                 {
-                    var probablyNew = input[currentNodeIndexInChainedList - 1];
+                    var probablyNew = input[currentNodeIndexInChainedList - 2];
                     if (!probablyNew.IsChain && probablyNew.Text == "new")
                         isNew = true;
                 }
