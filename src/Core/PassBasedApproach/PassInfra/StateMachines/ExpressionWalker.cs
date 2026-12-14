@@ -48,6 +48,9 @@ internal class ExpressionWalker
 
         var currentState = initialState;
         var parenthesisCounter = 0;
+        var genericsCounter = 0;
+
+        var isNew = false;
 
         do
         {
@@ -61,6 +64,12 @@ internal class ExpressionWalker
 
             if (IsSpecificText(current, ")"))
                 parenthesisCounter--;
+
+            if (IsSpecificText(current, "<"))
+                genericsCounter++;
+
+            if (IsSpecificText(current, ">"))
+                genericsCounter--;
 
             if (parenthesisCounter < 0)
                 break;
@@ -102,6 +111,7 @@ internal class ExpressionWalker
                     }
 
                     currentState = ExpressionWalkState.Chain;
+                    isNew = true;
                     continue;
                 }
                 else if (IsOperator(current))
@@ -110,30 +120,52 @@ internal class ExpressionWalker
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
                 }
+                else if (IsBuiltInType(current))
+                {
+                    foundColours.Add((current, NodeColors.Keyword));
+                    currentState = ExpressionWalkState.OperatorOrEnd;
+                    continue;
+                }
                 else if (HasValidClassification(current))
                 {
                     var approach = ExpressionHint.Default;
 
-                    var prevIsNew = Walker.TryPeekBehind(out var prevNew) && IsSpecificText(prevNew, "new");
+                    var prevIsNew = isNew;
 
-                    if (prevIsNew)
+                    if (genericsCounter > 0)
                     {
-                        if (IsSpecificText(next, "(") || IsSpecificText(next, "{") || IsSpecificText(next, "<"))
-                        {
-                            approach = ExpressionHint.Type;
-                        }
+                        approach = ExpressionHint.Type;
                     }
                     else
                     {
-                        if (IsSpecificText(next, "("))
+                        if (prevIsNew)
                         {
-                            approach = ExpressionHint.Method;
+                            if (IsSpecificText(next, "(") || IsSpecificText(next, "{"))
+                            {
+                                approach = ExpressionHint.Type;
+                                isNew = false;
+                            }
+                            else if (IsGenericOpening(next))
+                            {
+                                approach = ExpressionHint.Type;
+                            }
                         }
                         else
                         {
-                            var prevIsDot = Walker.TryPeekBehind(out var prevDot) && IsSpecificText(prevDot, ".");
-                            if (prevIsDot)
-                                approach = ExpressionHint.Property;
+                            if (IsSpecificText(next, "("))
+                            {
+                                approach = ExpressionHint.Method;
+                            }
+                            else if (IsGenericOpening(next))
+                            {
+                                approach = ExpressionHint.Type;
+                            }
+                            else
+                            {
+                                var prevIsDot = Walker.TryPeekBehind(out var prevDot) && IsSpecificText(prevDot, ".");
+                                if (prevIsDot)
+                                    approach = ExpressionHint.Property;
+                            }
                         }
                     }
 
@@ -185,6 +217,16 @@ internal class ExpressionWalker
                 {
                     foundColours.Add((current, NodeColors.Operator));
                     currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else if (IsGenericOpening(current))
+                {
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else if (IsGenericClosing(current))
+                {
+                    currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
                 }
                 else
@@ -278,6 +320,9 @@ internal class ExpressionWalker
 
         var remaining = justNames.SkipLast(1).ToList();
 
+        if (remaining.Count < 1)
+            return true;
+
         var rootId = remaining.Last().Id;
 
         var rootIsClassified = false;
@@ -348,17 +393,6 @@ internal class ExpressionWalker
         return foundColours.Count == justNames.Count;
     }
 
-
-    private readonly string[] _typeValidCCs =
-    [
-        ClassificationTypeNames.ClassName,
-        ClassificationTypeNames.RecordClassName,
-        ClassificationTypeNames.StructName,
-        ClassificationTypeNames.RecordStructName,
-        ClassificationTypeNames.InterfaceName,
-        ClassificationTypeNames.Identifier,
-    ];
-
     private readonly string[] _expressionValidCCs =
     [
         ClassificationTypeNames.NamespaceName,
@@ -371,12 +405,25 @@ internal class ExpressionWalker
         ClassificationTypeNames.MethodName,
         ClassificationTypeNames.StringLiteral,
         ClassificationTypeNames.NumericLiteral,
+
+        ClassificationTypeNames.EnumName,
+        ClassificationTypeNames.RecordClassName,
+        ClassificationTypeNames.ClassName,
+        ClassificationTypeNames.RecordClassName,
+        ClassificationTypeNames.StructName,
+        ClassificationTypeNames.RecordStructName,
+        ClassificationTypeNames.InterfaceName,
+        ClassificationTypeNames.Identifier,
     ];
 
     private bool IsOperator(Node node) => !node.IsChain &&
         node
         .ClassificationType
         .EqualsAnyOf(ClassificationTypeNames.Operator, ClassificationTypeNames.OperatorOverloaded);
+
+    private bool IsGenericOpening(Node node) => IsSpecificText(node, "<") && node.ClassificationType == ClassificationTypeNames.Punctuation;
+
+    private bool IsGenericClosing(Node node) => IsSpecificText(node, ">") && node.ClassificationType == ClassificationTypeNames.Punctuation;
 
     private bool IsSpecificText(Node node, string text) => !node.IsChain && node.Text == text;
 

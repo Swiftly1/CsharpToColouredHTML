@@ -74,6 +74,10 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
 
             Walker.CurrentIndex = afterIndex;
 
+            // Step back, so ";" anchors are updated correctly on next iteration
+            if (!Walker.CurrentNode.IsChain && Walker.CurrentText == ";" && Walker.CurrentIndex > 0)
+                Walker.CurrentIndex--;
+
         } while (Walker.MoveNext());
 
         return new PassResult();

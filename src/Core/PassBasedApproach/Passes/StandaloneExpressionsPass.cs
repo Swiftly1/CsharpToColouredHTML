@@ -33,7 +33,7 @@ internal class StandaloneExpressionsPass(SharedPassContext ctx) : Pass(ctx)
             }
 
             var isNew = Walker.CurrentText == "new";
-            var looksLikeExpression = Walker.TryPeekAhead(out var next) && next.IsChain || next.Text.EqualsAnyOf("(", ".");
+            var looksLikeExpression = Walker.TryPeekAhead(out var next) && next.IsChain || next.Text.EqualsAnyOf("(", ".", ",", "}");
             var isValid = isNew || looksLikeExpression;
 
             if (!isValid)

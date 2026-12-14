@@ -1,0 +1,6 @@
+
+<pre class="background">
+<table>
+<tbody>
+<tr><td class="line_no" line_no="1"></td><td class="code_column"><span class="keyword">new</span> <span class="class">Outer</span>&lt;<span class="keyword">int</span>&gt;.<span class="class">Inner</span>();</td></tr><tr><td class="line_no" line_no="2"></td><td class="code_column"><span class="keyword">new</span> <span class="class">Outer</span>&lt;<span class="class">SomeClass</span>&gt;.<span class="class">Inner</span>();</td></tr></tbody>
+</table></pre>

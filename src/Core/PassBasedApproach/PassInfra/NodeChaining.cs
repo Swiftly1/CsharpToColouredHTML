@@ -26,6 +26,7 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
                 ClassificationTypeNames.InterfaceName,
                 ClassificationTypeNames.TypeParameterName,
                 ClassificationTypeNames.StringLiteral,
+                ClassificationTypeNames.EnumName,
             };
 
             var output = new List<Node>();

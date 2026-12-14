@@ -1,0 +1,2 @@
+﻿new Outer<int>.Inner();
+new Outer<SomeClass>.Inner();
