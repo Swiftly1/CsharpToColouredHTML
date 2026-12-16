@@ -19,7 +19,7 @@ internal class StandaloneExpressionsPass(SharedPassContext ctx) : Pass(ctx)
         {
             if (!Walker.CurrentNode.IsChain)
             {
-                if (Walker.CurrentText != "new" && Walker.CurrentNode.Colour != NodeColors.DefaultColour)
+                if (!Walker.CurrentText.EqualsAnyOf("new", "base") && Walker.CurrentNode.Colour != NodeColors.DefaultColour)
                     continue;
             }
 
@@ -28,12 +28,12 @@ internal class StandaloneExpressionsPass(SharedPassContext ctx) : Pass(ctx)
                 if (separator.IsChain)
                     continue;
 
-                if (!separator.Text.EqualsAnyOf(";", "{", "}", ")", "else"))
+                if (!separator.Text.EqualsAnyOf(";", "{", "}", ")", "else", "throw", "await"))
                     continue;
             }
 
             var isNew = Walker.CurrentText == "new";
-            var looksLikeExpression = Walker.TryPeekAhead(out var next) && next.IsChain || next.Text.EqualsAnyOf("(", ".", ",", "}");
+            var looksLikeExpression = Walker.TryPeekAhead(out var next) && next.IsChain || next.Text.EqualsAnyOf("(", ".", ",", "}", "<");
             var isValid = isNew || looksLikeExpression;
 
             if (!isValid)

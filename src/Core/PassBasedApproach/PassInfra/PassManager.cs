@@ -7,9 +7,7 @@ using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PreFlight;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.Attributes;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PrintNodes;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ReturnType;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ArrayAccess;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.Inheritance;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.MethodCalls;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.RecordsArgs;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ThisKeyword;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionArgs;
@@ -20,14 +18,10 @@ using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PropertyAccess;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.UsingInstruction;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ObjectInitializer;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.EventsRegistration;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ExpressionFallback;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.VariableAssignment;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.StandaloneNamedArgs;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.StringInterpolation;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionCallExpressions;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.StandaloneFunctionCalls;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.OperatorBeforeExpression;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ExpressionsInTheMiddleOfOtherExpression;
 
 namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
 
@@ -55,7 +49,7 @@ internal class PassManager
             Logger.PrintFancy("Running Pass: '", pass.Name, "'", ConsoleColor.Green);
 
 #if DEBUG
-            if (pass.Name.EqualsAnyOf("PrintNodes", "MarkKnownStuff"))
+            if (pass.Name.EqualsAnyOf("xPrintNodes", "MarkKnownStuff"))
                 Logger.LogsEnabled = false;
 #endif
 
@@ -135,12 +129,10 @@ internal class PassManager
         // Normal Passes
         pm.RegisterPass(new NamespacesPass(pm.SharedPassContext));
         pm.RegisterPass(new AttributesPass(pm.SharedPassContext));
-        pm.RegisterPass(new ArrayAccessPass(pm.SharedPassContext));
         pm.RegisterPass(new InheritancePass(pm.SharedPassContext));
         pm.RegisterPass(new ClassMemberTypePass(pm.SharedPassContext));
-        pm.RegisterPass(new GenericsMarkerPass(pm.SharedPassContext));
+        // pm.RegisterPass(new GenericsMarkerPass(pm.SharedPassContext));
         pm.RegisterPass(new ReturnTypePass(pm.SharedPassContext));
-        //pm.RegisterPass(new MethodCallsPass(pm.SharedPassContext));
         pm.RegisterPass(new IfStatementPass(pm.SharedPassContext));
         pm.RegisterPass(new UsingInstructionPass(pm.SharedPassContext));
         pm.RegisterPass(new ForeachPass(pm.SharedPassContext));
@@ -156,13 +148,10 @@ internal class PassManager
         // Casual Expressions
         pm.RegisterPass(new EventsRegistrationPass(pm.SharedPassContext));
         pm.RegisterPass(new StandaloneExpressionsPass(pm.SharedPassContext));
-        //pm.RegisterPass(new StandaloneFunctionCallsPass(pm.SharedPassContext));
-        //pm.RegisterPass(new ExpressionsInTheMiddleOfOtherExpressionPass(pm.SharedPassContext));
-        //pm.RegisterPass(new OperatorBeforeExpressionPass(pm.SharedPassContext));
-        //pm.RegisterPass(new FunctionCallExpressionsPass(pm.SharedPassContext));
+
         pm.RegisterPass(new StandaloneNamedArgsPass(pm.SharedPassContext));
         pm.RegisterPass(new StringInterpolationPass(pm.SharedPassContext));
-        //pm.RegisterPass(new ExpressionFallbackPass(pm.SharedPassContext));
+
         //
 
         pm.RegisterPass(new FixDoubleLocalNamePass(pm.SharedPassContext));

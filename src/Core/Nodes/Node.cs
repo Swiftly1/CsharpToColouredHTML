@@ -44,6 +44,8 @@ internal record Node
 
     public bool IsChain => Nodes.Count > 1;
 
+    public bool IsGeneric => IsChain && Nodes.First().Text == "<" && Nodes.Last().Text == ">";
+
     public string ClassificationType
     {
         get

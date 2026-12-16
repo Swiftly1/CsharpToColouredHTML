@@ -8,6 +8,72 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
     {
         public static List<Node> ChainNodes(List<Node> nodes, Hints hints)
         {
+            var namesAndDots = ChainNamesAndDots(nodes, hints);
+            var output = ChainGenerics(namesAndDots);
+
+            return output;
+        }
+
+        private static List<Node> ChainGenerics(List<Node> namesAndDots)
+        {
+            var genericsCounter = 0;
+
+            var output = new List<Node>();
+            var chain = new List<Node>();
+
+            for (int i = 0; i < namesAndDots.Count; i++)
+            {
+                var current = namesAndDots[i];
+
+                var isChain = false;
+
+                if (!current.IsChain && current.ClassificationType == ClassificationTypeNames.Punctuation)
+                {
+                    if (current.Text == "<")
+                    {
+                        genericsCounter++;
+                    }
+                    else if (current.Text == ">")
+                    {
+                        genericsCounter--;
+
+                        if (genericsCounter <= 0)
+                            genericsCounter = 0;
+
+                        isChain = true;
+                    }
+                    else if (current.Text == ";")
+                    {
+                        genericsCounter = 0;
+                    }
+                }
+
+                isChain |= genericsCounter > 0;
+
+                if (isChain)
+                {
+                    chain.Add(current);
+                }
+                else
+                {
+                    if (chain.Count >= 1)
+                    {
+                        output.Add(new Node(chain));
+                        chain.Clear();
+                    }
+
+                    output.Add(current);
+                }
+            }
+
+            if (chain.Any())
+                output.Add(new Node(chain));
+
+            return output;
+        }
+
+        private static List<Node> ChainNamesAndDots(List<Node> nodes, Hints hints)
+        {
             var validIdentifiers = new string[]
             {
                 ClassificationTypeNames.NamespaceName,
@@ -38,7 +104,6 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
                 var current = nodes[i];
 
                 var isChain = false;
-                var chainMustStop = false;
 
                 if (state == 0)
                 {
@@ -68,14 +133,6 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
                     }
 
                     output.Add(current);
-                }
-
-                if (chainMustStop)
-                {
-                    output.Add(new Node(chain));
-                    chain.Clear();
-                    state = 0;
-                    continue;
                 }
             }
 

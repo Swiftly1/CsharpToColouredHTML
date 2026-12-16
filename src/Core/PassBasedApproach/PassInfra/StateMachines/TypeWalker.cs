@@ -39,8 +39,18 @@ internal class TypeWalker
     {
         Logger.Info($"ConsumeTypeAhead '{Walker.CurrentText}'", 3);
 
-        if (!TypeHasValidIdentifier(Walker.CurrentNode))
-            return false;
+        if (initialState == TypeWalkState.TypeName)
+        {
+            if (!TypeHasValidIdentifier(Walker.CurrentNode))
+                return false;
+        }
+        else if (initialState == TypeWalkState.GenericsName)
+        {
+            if (Walker.CurrentText != "<")
+                return false;
+
+            Walker.MoveNext();
+        }
 
         var foundColours = new List<(Node Node, string Colour)>();
 
@@ -57,12 +67,6 @@ internal class TypeWalker
             if (Walker.CurrentText == ";")
             {
                 foundColours.Add((Walker.CurrentNode, NodeColors.Punctuation));
-                break;
-            }
-
-            if (initialState == TypeWalkState.GenericsName && genericsOpeningCounter <= 0)
-            {
-                Walker.MoveBehind();
                 break;
             }
 

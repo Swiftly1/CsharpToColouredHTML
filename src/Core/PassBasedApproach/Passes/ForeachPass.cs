@@ -31,7 +31,7 @@ internal class ForeachPass : Pass
             if (Walker.MoveNext(2))
             {
                 var expressionWalker = new ExpressionWalker(Walker, Context);
-                if (Walker.CurrentNode.Text != "var")
+                if (Walker.CurrentText != "var")
                 {
                     expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
                 }
