@@ -177,7 +177,7 @@ internal class NameResolver
             return (Success: true, Value: NodeColors.RecordStructName);
 
         if (node.ClassificationType == ClassificationTypeNames.RecordClassName)
-            return (Success: true, Value: NodeColors.Class);
+            return (Success: true, Value: NodeColors.RecordStructName);
 
         return (Success: false, Value: string.Empty);
     }

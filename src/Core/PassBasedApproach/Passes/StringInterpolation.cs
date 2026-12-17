@@ -31,6 +31,10 @@ internal class StringInterpolationPass(SharedPassContext ctx) : Pass(ctx)
                 if (string1.ClassificationType != ClassificationTypeNames.StringLiteral)
                     continue;
             }
+            else
+            {
+                continue;
+            }
 
             if (Walker.TryPeekBehind(out var bracket1, 1))
             {
@@ -40,7 +44,10 @@ internal class StringInterpolationPass(SharedPassContext ctx) : Pass(ctx)
                 if (bracket1.Text != "{")
                     continue;
             }
-
+            else
+            {
+                continue;
+            }
 
             var expressionWalker = new ExpressionWalker(Walker, Context);
             expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);

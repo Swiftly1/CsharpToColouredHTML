@@ -53,7 +53,7 @@ internal class InheritancePass : Pass
             if (!identifierNode.ClassificationType.EqualsAnyOf(validClassifications))
                 continue;
 
-            if (!Walker.TryPeekAhead(out var inheritance, 2) || inheritance.Text != ":")
+            if (!Walker.TryPeekAhead(out var inheritance, 2) || inheritance.IsChain || inheritance.Text != ":")
                 continue;
 
             Walker.MoveNext(3);

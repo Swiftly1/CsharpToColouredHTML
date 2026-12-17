@@ -31,6 +31,13 @@ public enum ExpressionWalkMode
     DelegateRegistrationUnregistration
 }
 
+internal enum ClassifyApproach
+{
+    KnownClassFound,
+    KnownLocalOrPropertyFound,
+    Default
+}
+
 internal class ExpressionWalker
 {
     public NodeEnumerationHelper Walker { get; private set; }
@@ -351,21 +358,136 @@ internal class ExpressionWalker
 
         var remaining = justNames.SkipLast(1).ToList();
 
-        if (remaining.Count < 1)
+        if (remaining.Count <= 0)
             return true;
 
-        if (hint == ExpressionHint.MethodFromProperty)
+        if (hint == ExpressionHint.Type || hint == ExpressionHint.MethodFromProperty)
         {
+            var color = hint == ExpressionHint.Type ? NodeColors.Namespace : NodeColors.PropertyName;
+
+            // TODO: Nested types for Type e.g Namespace.Class.Class :|
             foreach (var item in remaining)
-            {
-                foundColours.Add((item, NodeColors.PropertyName));
-            }
+                foundColours.Add((item, color));
+
             return foundColours.Count == justNames.Count;
         }
 
-        var rootId = remaining.Last().Id;
+        var (rootId, CA) = TryToFindKnownThing(remaining, hint, foundColours);
 
-        var rootIsClassified = false;
+        if (CA == ClassifyApproach.KnownClassFound)
+        {
+            var beforeRoot = true;
+
+            foreach (var item in remaining)
+            {
+                if (item.Id == rootId)
+                {
+                    beforeRoot = false;
+                    continue;
+                }
+
+                if (beforeRoot)
+                {
+                    foundColours.Add((item, NodeColors.Namespace));
+                }
+                else
+                {
+                    foundColours.Add((item, NodeColors.PropertyName));
+                }
+            }
+        }
+        else if (CA == ClassifyApproach.KnownLocalOrPropertyFound)
+        {
+            var rootIndex = remaining.FindIndex(x => x.Id == rootId);
+
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                var current = remaining[i];
+                if (i == rootIndex - 1)
+                {
+                    var result = Context.NameResolver.ResolveClassOrStructName(current);
+                    foundColours.Add((current, result));
+                }
+                else if (i > rootIndex)
+                {
+                    var result = Context.NameResolver.ResolveVariable(current).Colour;
+                    foundColours.Add((current, result));
+                }
+                else if (i == rootIndex)
+                {
+                    // already handled by TryToFindKnownThings
+                }
+                else
+                {
+                    var indexNo = justNames.IndexOf(current);
+
+                    var shouldBePropertyIfLowerCaseVariable =
+                        (indexNo == 0 && hint == ExpressionHint.Property) || (indexNo > 0);
+
+                    var unknownResult = Context.NameResolver.ResolveUnkownName(current, shouldBePropertyIfLowerCaseVariable);
+                    foundColours.Add((current, unknownResult));
+                }
+            }
+        }
+        else
+        {
+            var canBeClass = true;
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                Node? current = remaining[i];
+
+                if (!current.Text.FirstCharIsUpper() || current.Text.StartsWith("_"))
+                {
+                    canBeClass = false;
+                }
+
+                if (canBeClass)
+                {
+                    if (remaining.Count >= 2 && ((i+1) < remaining.Count))
+                    {
+                        var classAttempt = Context.NameResolver.TryResolveClassOrStructName(remaining[i + 1]);
+
+                        if (classAttempt.Success)
+                        {
+                            foundColours.Add((current, NodeColors.Namespace));
+                            foundColours.Add((remaining[i+1], classAttempt.Color));
+                            i++;
+                            continue;
+                        }
+                        else
+                        {
+                            foundColours.Add((current, NodeColors.Namespace));
+                            continue;
+                        }
+                    }
+
+                    var indexNo = justNames.IndexOf(current);
+
+                    var shouldBePropertyIfLowerCaseVariable =
+                        (indexNo == 0 && hint == ExpressionHint.Property) || (indexNo > 0);
+
+                    var unknownResult = Context.NameResolver.ResolveUnkownName(current, shouldBePropertyIfLowerCaseVariable);
+                    foundColours.Add((current, unknownResult));
+
+                    if (!unknownResult.EqualsAnyOf(NodeColors.Namespace))
+                        canBeClass = false;
+                }
+                else
+                {
+                    var result = Context.NameResolver.ResolveVariable(current).Colour;
+                    foundColours.Add((current, result));
+                }
+            }
+        }
+
+        return foundColours.Count == justNames.Count;
+    }
+
+    private (Guid rootId, ClassifyApproach Approach) TryToFindKnownThing(List<Node> remaining, ExpressionHint hint, List<(Node Node, string Colour)> foundColours)
+    {
+        var rootId = remaining.Last().Id;
+        ClassifyApproach CA = ClassifyApproach.Default;
+
         if (hint != ExpressionHint.Type)
         {
             foreach (var item in remaining.Select(x => x).Reverse())
@@ -376,7 +498,7 @@ internal class ExpressionWalker
                 {
                     rootId = item.Id;
                     foundColours.Add((item, result1.Color));
-                    rootIsClassified = true;
+                    CA = ClassifyApproach.KnownClassFound;
                 }
                 else
                 {
@@ -385,52 +507,13 @@ internal class ExpressionWalker
                     {
                         rootId = item.Id;
                         foundColours.Add((item, result2.Color));
-                        rootIsClassified = true;
+                        CA = ClassifyApproach.KnownLocalOrPropertyFound;
                     }
                 }
             }
         }
 
-        if (hint == ExpressionHint.Type)
-        {
-            // TODO: Nested types :|
-            foreach (var item in remaining)
-                foundColours.Add((item, NodeColors.Namespace));
-        }
-        else
-        {
-            bool namespacePart = hint != ExpressionHint.Property;
-            foreach (var item in remaining)
-            {
-                if (item.Id == rootId)
-                {
-                    if (!rootIsClassified)
-                    {
-                        var indexNo = justNames.IndexOf(item);
-
-                        var propertyIfLowerCaseVariable =
-                            (indexNo == 0 && hint == ExpressionHint.Property) ||
-                            (indexNo > 0);
-
-                        var unknownResult = Context.NameResolver.ResolveUnkownName(item, propertyIfLowerCaseVariable);
-                        foundColours.Add((item, unknownResult));
-                    }
-                    namespacePart = false;
-                    continue;
-                }
-
-                if (namespacePart)
-                {
-                    foundColours.Add((item, NodeColors.Namespace));
-                }
-                else
-                {
-                    foundColours.Add((item, NodeColors.PropertyName));
-                }
-            }
-        }
-
-        return foundColours.Count == justNames.Count;
+        return (rootId, CA);
     }
 
     private readonly string[] _expressionValidCCs =

@@ -78,7 +78,21 @@ internal class TypeWalker
                 {
                     if (Walker.TryPeekAhead(out var peekedAhead))
                     {
-                        if (peekedAhead.Text == ".")
+                        if (peekedAhead.IsGeneric)
+                        {
+                            foundColours.Add((Walker.CurrentNode, Context.NameResolver.ResolveClassOrStructName(Walker.CurrentNode)));
+
+                            var typeWalker = new TypeWalker(new NodeEnumerationHelper(peekedAhead.Nodes), Context);
+                            typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsName, TypeWalkMode.MustBeType);
+
+                            currentState = TypeWalkState.GenericsDotOrEnd;
+
+                            if (!Walker.MoveNext())
+                                break;
+
+                            continue;
+                        }
+                        else if (peekedAhead.Text == ".")
                             foundColours.Add((Walker.CurrentNode, NodeColors.Namespace));
                         else
                             foundColours.Add((Walker.CurrentNode, Context.NameResolver.ResolveClassOrStructName(Walker.CurrentNode)));
