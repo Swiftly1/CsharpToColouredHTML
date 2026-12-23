@@ -2,6 +2,7 @@
 using CsharpToColouredHTML.Core.Nodes;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Enumeration;
+using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Helpers;
 
 namespace CsharpToColouredHTML.Core.PassBasedApproach.Passes.VariableAssignment;
 
@@ -21,7 +22,7 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
             if (Walker.CurrentText.EqualsAnyOf("{", ";"))
                 anchorIndex = Walker.CurrentIndex;
 
-            if (!Walker.CurrentText.EqualsAnyOf("="))
+            if (!NameResolver.AssignmentOperators.Contains(Walker.CurrentText))
                 continue;
 
             var assignmentIndex = Walker.CurrentIndex;
@@ -57,7 +58,7 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
                     typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
                 }
             }
-            else if (diff == 1 && assignmentIndex > 1)
+            else if (diff == 1 && assignmentIndex > 0)
             {
                 Walker.CurrentIndex = assignmentIndex - 1;
                 if (Walker.CurrentNode.IsChain)

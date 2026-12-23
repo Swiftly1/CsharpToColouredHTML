@@ -20,8 +20,6 @@ internal class SharedPassContext
 
     public HashSet<(string FunctionName, int Index)> FunctionDeclarationLocations = [];
 
-    //new List<string> { ClassificationTypeNames.StringEscapeCharacter };
-
     public HashSet<(int StartIndex, int EndIndex)> FoundObjectInitializersRanges = [];
 
     public NameResolver NameResolver;

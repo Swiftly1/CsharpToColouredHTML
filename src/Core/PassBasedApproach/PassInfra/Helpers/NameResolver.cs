@@ -59,15 +59,22 @@ internal class NameResolver
         "public", "private", "protected", "internal", "protected internal", "private protected"
     };
 
-    public static readonly List<string> Operators = new List<string>
-    {
-        "+", "-", "/", "*", "=", "==", "+=", "-=", "*=", "/=", "!=", "&",
-        "^", "|", "&&", "||", "??", "%=", "|=", "^=", "<<=", ">>=", "??=",
-        ">>>", ">>>=", "<", ">", "is", "as", ">="
-    };
+    public static readonly string[] AssignmentOperators =
+    [
+        "=", "+=", "-=", "*=", "/=", "!=", "%=", "|=", "^=", "<<=", ">>=", "??=",
+    ];
 
-    public static bool SoundsLikeEventOrHandler(string name)
+    public static readonly string[] Operators =
+    [
+        .. AssignmentOperators,
+        "+", "-", "/", "*", "==", "!=", "&",
+        "^", "|", "&&", "||", "??",
+        ">>>", ">>>=", "<", ">", "is", "as", ">="
+    ];
+
+    public static bool SoundsLikeEventOrHandler(Node node)
     {
+        var name = node.IsChain ? node.Nodes.Last().Text : node.Text;
         return name.StartsWith("On") || name.EndsWith("Event") || name.EndsWith("Handler") || name.EndsWith("Changed");
     }
 
@@ -231,9 +238,6 @@ internal class NameResolver
 
         if (Context.FoundFields.Contains(node.Text))
             return (true, NodeColors.FieldName);
-
-        if (Context.FoundNamespaces.Contains(node.Text) || Context.FoundNamespaceParts.Contains(node.Text))
-            return (true, NodeColors.Namespace);
 
         return (Success: false, Color: string.Empty);
     }

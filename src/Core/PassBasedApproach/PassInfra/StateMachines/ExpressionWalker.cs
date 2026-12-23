@@ -2,6 +2,7 @@
 using CsharpToColouredHTML.Core.Nodes;
 using Microsoft.CodeAnalysis.Classification;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Enumeration;
+using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Helpers;
 
 namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
 
@@ -141,6 +142,8 @@ internal class ExpressionWalker
                 {
                     var approach = ExpressionHint.Default;
 
+                    var castDetected = false;
+
                     if (current.IsGeneric)
                     {
                         approach = ExpressionHint.Type;
@@ -175,11 +178,27 @@ internal class ExpressionWalker
                                     approach = ExpressionHint.Method;
                                 }
                             }
+                            // cast like: (TestQ.Home)h;
+                            else if (IsSpecificText(next, ")"))
+                            {
+                                if (Walker.TryPeekBehind(out var prev, 1) && IsSpecificText(prev, "("))
+                                {
+                                    if (Walker.TryPeekAhead(out var next2, 2) && LooksLikeVariableUsage(next2))
+                                    {
+                                        approach = ExpressionHint.Type;
+                                        castDetected = true;
+                                    }
+                                }
+                            }
                             else if (next.IsGeneric)
                             {
                                 approach = ExpressionHint.Type;
                                 if (Walker.TryPeekAhead(out var afterGenerics, 2) && afterGenerics.Text == "(")
                                     approach = ExpressionHint.Method;
+                            }
+                            else if (mode == ExpressionWalkMode.DelegateRegistrationUnregistration && NameResolver.SoundsLikeEventOrHandler(current))
+                            {
+                                approach = ExpressionHint.Method;
                             }
                             else
                             {
@@ -194,9 +213,16 @@ internal class ExpressionWalker
 
                     // if 'abc()' then expect operator, else
                     // abc(5) expect chain
-                    currentState = approach == ExpressionHint.Method ?
-                         ExpressionWalkState.CallParameters :
-                         ExpressionWalkState.OperatorOrEnd;
+
+                    if (castDetected && Walker.TryPeekAhead(out var newNext) && IsSpecificText(newNext, ")"))
+                        Walker.MoveNext();
+
+                    currentState = approach switch
+                    {
+                        ExpressionHint.Method => ExpressionWalkState.CallParameters,
+                        ExpressionHint.Type => castDetected ? ExpressionWalkState.Chain : ExpressionWalkState.OperatorOrEnd,
+                        _ => ExpressionWalkState.OperatorOrEnd
+                    };
 
                     continue;
                 }
@@ -516,7 +542,7 @@ internal class ExpressionWalker
         return (rootId, CA);
     }
 
-    private readonly string[] _expressionValidCCs =
+    private static readonly string[] _expressionValidCCsVariables =
     [
         ClassificationTypeNames.NamespaceName,
         ClassificationTypeNames.LocalName,
@@ -528,7 +554,12 @@ internal class ExpressionWalker
         ClassificationTypeNames.MethodName,
         ClassificationTypeNames.StringLiteral,
         ClassificationTypeNames.NumericLiteral,
+        ClassificationTypeNames.Identifier,
+    ];
 
+    private static readonly string[] _expressionValidCCs =
+    [
+        .. _expressionValidCCsVariables,
         ClassificationTypeNames.EnumName,
         ClassificationTypeNames.RecordClassName,
         ClassificationTypeNames.ClassName,
@@ -552,6 +583,11 @@ internal class ExpressionWalker
             return true;
 
         return !node.IsChain && _expressionValidCCs.Contains(node.ClassificationType) || (node.IsChain && HasValidClassification(node.Nodes[0]));
+    }
+
+    private bool LooksLikeVariableUsage(Node node)
+    {
+        return !node.IsChain && _expressionValidCCsVariables.Contains(node.ClassificationType);
     }
 
     private bool HasValidKeyword(Node node) => !node.IsChain && node.Text.EqualsAnyOf("new", "out", "var", "ref", "this", "null");

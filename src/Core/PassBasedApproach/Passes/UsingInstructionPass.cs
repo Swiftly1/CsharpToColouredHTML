@@ -37,10 +37,10 @@ internal class UsingInstructionPass : Pass
                 }
                 else
                 {
-                    var exprIndex = Walker.Nodes.FindIndex(Walker.CurrentIndex, x => !x.IsChain && x.Text == "=") + 1;
+                    var exprIndex = Walker.Nodes.FindIndex(Walker.CurrentIndex, x => !x.IsChain && x.Text == "=");
 
                     if (exprIndex > -1)
-                        Walker.CurrentIndex = exprIndex;
+                        Walker.CurrentIndex = exprIndex + 1;
 
                     var expressionWalker = new ExpressionWalker(Walker, Context);
                     expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);

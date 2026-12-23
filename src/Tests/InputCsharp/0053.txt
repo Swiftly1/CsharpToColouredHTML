@@ -1,4 +1,5 @@
 ﻿label1.Size = new Size(65, 14);
-checkBox2.CheckedChanged += checkBox2_CheckedChanged;
-checkBox2.CheckedChanged -= checkBox2_CheckedChanged;
+checkBox2.CheckedChanged0 += checkBox2_CheckedChanged;
+checkBox2.CheckedChanged1 -= Namespace.Class.checkBox2_CheckedChanged;
+checkBox2.CheckedChanged2 += Namespace.Class<int, Box>.checkBox2_CheckedChanged;
 checkBox2.Abc *= 5;
