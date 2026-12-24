@@ -1,8 +1,9 @@
-﻿using CsharpToColouredHTML.Core.Miscs;
+﻿using System.Xml.Linq;
+using CsharpToColouredHTML.Core.Miscs;
 using CsharpToColouredHTML.Core.Nodes;
-using Microsoft.CodeAnalysis.Classification;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Enumeration;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Helpers;
+using Microsoft.CodeAnalysis.Classification;
 
 namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
 
@@ -51,7 +52,7 @@ internal class ExpressionWalker
         Context = context;
     }
 
-    public bool ConsumeExpressionAhead(ExpressionWalkState initialState, ExpressionWalkMode mode, bool markIt = true)
+    public bool ConsumeExpressionAhead(ExpressionWalkState initialState, ExpressionWalkMode mode, bool markIt = true, int tabsDepth = 0)
     {
         var foundColours = new List<(Node Node, string Colour)>();
 
@@ -62,6 +63,11 @@ internal class ExpressionWalker
 
         do
         {
+            Logger.Info("", tabsDepth);
+
+            Logger.Info($"CE Current: {Walker.CurrentNode}", tabsDepth);
+            Logger.Info($"CE State: {currentState}", tabsDepth);
+
             var current = Walker.CurrentNode;
 
             if (IsSpecificText(current, ";"))
@@ -179,16 +185,12 @@ internal class ExpressionWalker
                                 }
                             }
                             // cast like: (TestQ.Home)h;
-                            else if (IsSpecificText(next, ")"))
+                            else if (IsSpecificText(next, ")") &&
+                                Walker.TryPeekBehind(out var prev, 1) && IsSpecificText(prev, "(") &&
+                                Walker.TryPeekAhead(out var next2, 2) && LooksLikeVariableUsage(next2))
                             {
-                                if (Walker.TryPeekBehind(out var prev, 1) && IsSpecificText(prev, "("))
-                                {
-                                    if (Walker.TryPeekAhead(out var next2, 2) && LooksLikeVariableUsage(next2))
-                                    {
-                                        approach = ExpressionHint.Type;
-                                        castDetected = true;
-                                    }
-                                }
+                                approach = ExpressionHint.Type;
+                                castDetected = true;
                             }
                             else if (next.IsGeneric)
                             {
@@ -219,7 +221,7 @@ internal class ExpressionWalker
 
                     currentState = approach switch
                     {
-                        ExpressionHint.Method => ExpressionWalkState.CallParameters,
+                        ExpressionHint.Method => next.IsGeneric ? ExpressionWalkState.Generics : ExpressionWalkState.CallParameters,
                         ExpressionHint.Type => castDetected ? ExpressionWalkState.Chain : ExpressionWalkState.OperatorOrEnd,
                         _ => ExpressionWalkState.OperatorOrEnd
                     };
@@ -289,7 +291,7 @@ internal class ExpressionWalker
                 else if (current.IsGeneric)
                 {
                     var typeWalker = new TypeWalker(new NodeEnumerationHelper(Walker.CurrentNode.Nodes), Context);
-                    typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsName, TypeWalkMode.MustBeType);
+                    typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsDotOrEnd, TypeWalkMode.MustBeType, tabsDepth + 2);
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
                 }
@@ -319,17 +321,26 @@ internal class ExpressionWalker
                     break;
                 }
             }
+            else if (currentState == ExpressionWalkState.Generics)
+            {
+                var typeWalker = new TypeWalker(new NodeEnumerationHelper(Walker.CurrentNode.Nodes), Context);
+                typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsDotOrEnd, TypeWalkMode.MustBeType, tabsDepth + 2);
+                currentState = ExpressionWalkState.OperatorOrEnd;
+                continue;
+            }
 
         } while (Walker.MoveNext());
 
         foreach (var entry in foundColours)
-            Context.MarkNodeAs(entry.Node, entry.Colour);
+            Context.MarkNodeAs(entry.Node, entry.Colour, tabsDepth: tabsDepth);
 
         return foundColours.Any();
     }
 
     private bool Classify(Node node, ExpressionHint hint, List<(Node Node, string Colour)> foundColours)
     {
+        Logger.Info($"Classify: {node}");
+
         if (node.IsChain)
         {
             return ClassifyChain(node.Nodes, hint, foundColours);

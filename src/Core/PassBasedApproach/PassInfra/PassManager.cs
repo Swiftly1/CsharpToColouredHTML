@@ -49,7 +49,7 @@ internal class PassManager
             Logger.PrintFancy("Running Pass: '", pass.Name, "'", ConsoleColor.Green);
 
 #if DEBUG
-            if (pass.Name.EqualsAnyOf("xPrintNodes", "MarkKnownStuff"))
+            if (pass.Name.EqualsAnyOf("PrintNodes", "MarkKnownStuff"))
                 Logger.LogsEnabled = false;
 #endif
 

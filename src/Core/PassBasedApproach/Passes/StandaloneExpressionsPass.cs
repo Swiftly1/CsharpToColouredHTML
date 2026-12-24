@@ -41,6 +41,8 @@ internal class StandaloneExpressionsPass(SharedPassContext ctx) : Pass(ctx)
 
             var expressionWalker = new ExpressionWalker(Walker, Context);
             expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
+
+            Logger.Info("____________");
         } while (Walker.MoveNext());
 
         return new PassResult();

@@ -35,21 +35,12 @@ internal class TypeWalker
         Context = context;
     }
 
-    public bool ConsumeTypeAhead(TypeWalkState initialState, TypeWalkMode mode)
+    public bool ConsumeTypeAhead(TypeWalkState initialState, TypeWalkMode mode, int tabsDepth = 0)
     {
-        Logger.Info($"ConsumeTypeAhead '{Walker.CurrentText}'", 3);
-
         if (initialState == TypeWalkState.TypeName)
         {
             if (!TypeHasValidIdentifier(Walker.CurrentNode))
                 return false;
-        }
-        else if (initialState == TypeWalkState.GenericsName)
-        {
-            if (Walker.CurrentText != "<")
-                return false;
-
-            Walker.MoveNext();
         }
 
         var foundColours = new List<(Node Node, string Colour)>();
@@ -64,6 +55,10 @@ internal class TypeWalker
 
         do
         {
+            Logger.Info("", tabsDepth);
+            Logger.Info($"CT Current: {Walker.CurrentNode}", tabsDepth);
+            Logger.Info($"CT State: {currentState}", tabsDepth);
+
             if (Walker.CurrentText == ";")
             {
                 foundColours.Add((Walker.CurrentNode, NodeColors.Punctuation));
@@ -205,7 +200,23 @@ internal class TypeWalker
             }
             else if (currentState == TypeWalkState.GenericsName)
             {
-                if (Walker.CC.EqualsAnyOf(_validTypeNameClassifications) || Walker.CurrentText.EqualsAnyOf(Context.Hints.BuiltInTypes.ToArray()))
+                if (Walker.CurrentNode.IsChain)
+                {
+                    var justNames = Walker.CurrentNode.Nodes.Where(x => !x.Text.EqualsAnyOf(".", "<", ">", ",", "?")).ToList();
+                    var last = justNames.Last();
+                    var rest = justNames.SkipLast(1).ToList();
+
+                    foundColours.Add((last, Context.NameResolver.ResolveClassOrStructName(last)));
+                    // TODO: Nested namespaces types, e.g Namespace.Class.Class
+                    foreach (var item in rest)
+                    {
+                        var result = Context.NameResolver.TryResolveClassOrStructName(item);
+
+                        foundColours.Add((item, result.Success ? result.Color : NodeColors.Namespace));
+                    }
+                    currentState = TypeWalkState.GenericsDotOrEnd;
+                }
+                else if (Walker.CC.EqualsAnyOf(_validTypeNameClassifications) || Walker.CurrentText.EqualsAnyOf(Context.Hints.BuiltInTypes.ToArray()))
                 {
                     if (Walker.TryPeekAhead(out var peekedAhead))
                     {
@@ -287,7 +298,7 @@ internal class TypeWalker
 
         foreach (var entry in foundColours)
         {
-            Context.MarkNodeAs(entry.Node, entry.Colour);
+            Context.MarkNodeAs(entry.Node, entry.Colour, tabsDepth: tabsDepth);
         }
 
         return foundColours.Any();

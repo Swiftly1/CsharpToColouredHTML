@@ -142,24 +142,36 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
             return output;
         }
 
+        internal static List<Node> GetAllSubNodes(Node n)
+        {
+            var list = new List<Node>();
+            var queue = new Queue<Node>();
+            queue.Enqueue(n);
+
+            while (queue.Count > 0)
+            {
+                var current = queue.Dequeue();
+
+                if (current.IsChain)
+                {
+                    foreach (var item in current.Nodes)
+                        list.AddRange(GetAllSubNodes(item));
+                }
+                else
+                {
+                    list.Add(current);
+                }
+            }
+
+            return list;
+        }
+
         internal static List<Node> FlattenNodes(List<Node> chained)
         {
             var output = new List<Node>();
 
-            foreach (var entry in chained)
-            {
-                if (entry.IsChain)
-                {
-                    foreach (var item in entry.Nodes)
-                    {
-                        output.Add(item);
-                    }
-                }
-                else
-                {
-                    output.Add(entry);
-                }
-            }
+            foreach (var item in chained)
+                output.AddRange(GetAllSubNodes(item));
 
             return output;
         }

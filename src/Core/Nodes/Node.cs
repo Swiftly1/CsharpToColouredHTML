@@ -213,7 +213,7 @@ internal record Node
     public override string ToString()
     {
         if (IsChain)
-            return $"Chain: {string.Join(" | ", Nodes.Select(x => x.Text))}";
+            return $"Chain: {string.Join(" | ", Nodes.Select(x => x.ToString()))}";
 
         return $"\"{_Text}\" is {_ClassificationType}";
     }

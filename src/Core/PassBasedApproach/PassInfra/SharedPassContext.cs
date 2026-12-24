@@ -29,12 +29,12 @@ internal class SharedPassContext
         NameResolver = new NameResolver(this);
     }
 
-    public void MarkNodeAs(Node node, string colour, bool alreadyMarked = false, bool overwrite = false)
+    public void MarkNodeAs(Node node, string colour, bool alreadyMarked = false, bool overwrite = false, int tabsDepth = 0)
     {
         if (node.IsChain)
             throw new Exception("Unexpected chain");
 
-        Logger.Info($"Marking '{node.Text}' as '{colour}'");
+        Logger.Info($"Marking '{node.Text}' as '{colour}'", tabsDepth);
 
         //if (node.Colour != NodeColors.DefaultColour)
         //    Logger.Warning("Already non default");
