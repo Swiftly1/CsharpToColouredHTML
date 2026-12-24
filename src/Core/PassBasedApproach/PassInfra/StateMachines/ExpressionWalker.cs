@@ -98,6 +98,11 @@ internal class ExpressionWalker
                         foundColours.Add((current, NodeColors.Keyword));
                         break;
                     }
+                    else if (IsSpecificText(current, "this"))
+                    {
+                        foundColours.Add((current, NodeColors.Keyword));
+                        break;
+                    }
                     else if (IsOperator(current))
                     {
                         foundColours.Add((current, NodeColors.Operator));
@@ -128,6 +133,11 @@ internal class ExpressionWalker
                     continue;
                 }
                 else if (IsSpecificText(current, "base"))
+                {
+                    currentState = ExpressionWalkState.OperatorOrEnd;
+                    continue;
+                }
+                else if (IsSpecificText(current, "this"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
@@ -233,11 +243,6 @@ internal class ExpressionWalker
                     currentState = ExpressionWalkState.Chain;
                     continue;
                 }
-                else if (IsSpecificText(current, "this"))
-                {
-                    currentState = ExpressionWalkState.OperatorOrEnd;
-                    continue;
-                }
                 else if (IsSpecificText(current, "null"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
@@ -291,7 +296,7 @@ internal class ExpressionWalker
                 else if (current.IsGeneric)
                 {
                     var typeWalker = new TypeWalker(new NodeEnumerationHelper(Walker.CurrentNode.Nodes), Context);
-                    typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsDotOrEnd, TypeWalkMode.MustBeType, tabsDepth + 2);
+                    typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsDotOrEnd, TypeWalkMode.Default, tabsDepth + 2);
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
                 }
@@ -324,7 +329,7 @@ internal class ExpressionWalker
             else if (currentState == ExpressionWalkState.Generics)
             {
                 var typeWalker = new TypeWalker(new NodeEnumerationHelper(Walker.CurrentNode.Nodes), Context);
-                typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsDotOrEnd, TypeWalkMode.MustBeType, tabsDepth + 2);
+                typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsDotOrEnd, TypeWalkMode.Default, tabsDepth + 2);
                 currentState = ExpressionWalkState.OperatorOrEnd;
                 continue;
             }
@@ -591,6 +596,12 @@ internal class ExpressionWalker
     private bool HasValidClassification(Node node)
     {
         if (!node.IsChain && node.Text == "string")
+            return true;
+
+        if (!node.IsChain && node.ClassificationType == ClassificationTypeNames.Keyword && node.Text == "this")
+            return true;
+
+        if (!node.IsChain && node.ClassificationType == ClassificationTypeNames.Keyword && node.Text == "base")
             return true;
 
         return !node.IsChain && _expressionValidCCs.Contains(node.ClassificationType) || (node.IsChain && HasValidClassification(node.Nodes[0]));

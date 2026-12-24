@@ -50,12 +50,12 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
                 {
                     var typeEnumeration = new NodeEnumerationHelper(Walker.CurrentNode.Nodes);
                     var typeWalker = new TypeWalker(typeEnumeration, Context);
-                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
                 }
                 else
                 {
                     var typeWalker = new TypeWalker(Walker, Context);
-                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
                 }
             }
             else if (diff == 1 && assignmentIndex > 0)

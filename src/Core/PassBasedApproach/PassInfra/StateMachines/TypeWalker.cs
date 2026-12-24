@@ -19,8 +19,7 @@ public enum TypeWalkState
 
 public enum TypeWalkMode
 {
-    MustBeType,
-    Default
+    Default,
 }
 
 internal class TypeWalker
@@ -78,7 +77,7 @@ internal class TypeWalker
                             foundColours.Add((Walker.CurrentNode, Context.NameResolver.ResolveClassOrStructName(Walker.CurrentNode)));
 
                             var typeWalker = new TypeWalker(new NodeEnumerationHelper(peekedAhead.Nodes), Context);
-                            typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsName, TypeWalkMode.MustBeType);
+                            typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsName, TypeWalkMode.Default);
 
                             currentState = TypeWalkState.GenericsDotOrEnd;
 

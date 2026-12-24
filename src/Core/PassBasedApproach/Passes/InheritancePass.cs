@@ -70,12 +70,12 @@ internal class InheritancePass : Pass
                     {
                         var exprEnumeration = new NodeEnumerationHelper(Walker.CurrentNode.Nodes);
                         var expressionWalker = new TypeWalker(exprEnumeration, Context);
-                        expressionWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                        expressionWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
                     }
                     else
                     {
                         var expressionWalker = new TypeWalker(Walker, Context);
-                        expressionWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                        expressionWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
                     }
                     currentState = COMMA;
                 }

@@ -58,7 +58,7 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.StateMachines
                     var success = false;
 
                     var typeWalker = new TypeWalker(Walker, Context);
-                    success = typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                    success = typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
 
                     if (!success)
                         Logger.Warning("Couldnt handle type correctly for some reason.");

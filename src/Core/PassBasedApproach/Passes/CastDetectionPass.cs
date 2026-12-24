@@ -64,7 +64,7 @@ internal class CastDetectionPass : Pass
             {
                 var castType = new NodeEnumerationHelper(type.Nodes);
                 var typeWalker = new TypeWalker(castType, Context);
-                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
             }
             else
             {
@@ -75,7 +75,7 @@ internal class CastDetectionPass : Pass
                 Walker.CurrentIndex = Walker.Nodes.IndexOf(type);
 
                 var typeWalker = new TypeWalker(Walker, Context);
-                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
 
                 // (TestQ.Home)h;
                 // ------------^ jump here

@@ -37,12 +37,12 @@ internal class TypeOfPass(SharedPassContext ctx) : Pass(ctx)
             {
                 var exprEnumeration = new NodeEnumerationHelper(Walker.CurrentNode.Nodes);
                 var typeWalker = new TypeWalker(exprEnumeration, Context);
-                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
             }
             else
             {
                 var typeWalker = new TypeWalker(Walker, Context);
-                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
             }
         } while (Walker.MoveNext());
 

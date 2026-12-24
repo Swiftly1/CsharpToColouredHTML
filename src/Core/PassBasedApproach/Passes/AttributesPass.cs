@@ -29,7 +29,7 @@ internal class AttributesPass(SharedPassContext ctx) : Pass(ctx)
                     continue;
 
                 var expressionWalker = new TypeWalker(Walker, Context);
-                expressionWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                expressionWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
             }
         } while (Walker.MoveNext());
 

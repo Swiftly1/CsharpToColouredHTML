@@ -109,6 +109,10 @@ namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra
                 {
                     isChain = current.ClassificationType.EqualsAnyOf(validIdentifiers);
 
+                    isChain |= current.ClassificationType == ClassificationTypeNames.Keyword && current.Text == "this";
+
+                    isChain |= current.ClassificationType == ClassificationTypeNames.Keyword && current.Text == "base";
+
                     isChain |= current.Text.EqualsAnyOf(hints.BuiltInTypes.ToArray());
 
                     if (isChain)

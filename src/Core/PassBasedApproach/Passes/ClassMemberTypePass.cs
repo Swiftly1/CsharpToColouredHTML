@@ -74,7 +74,7 @@ internal class ClassMemberTypePass(SharedPassContext ctx) : Pass(ctx)
 
                 Walker.MoveNext();
                 var typeWalker = new TypeWalker(Walker, Context);
-                success = typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.MustBeType);
+                success = typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
 
                 if (success && isFuncCall)
                 {

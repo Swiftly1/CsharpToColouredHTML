@@ -91,7 +91,7 @@ internal class GenericsMarkerPass(SharedPassContext ctx) : Pass(ctx)
                     if (foundNodes.Any())
                     {
                         var typeWalker = new TypeWalker(new NodeEnumerationHelper(foundNodes), Context);
-                        typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsName, TypeWalkMode.MustBeType);
+                        typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsName, TypeWalkMode.Default);
                     }
                 }
             }
