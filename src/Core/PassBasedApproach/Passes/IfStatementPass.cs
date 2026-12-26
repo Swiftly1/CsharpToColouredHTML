@@ -30,10 +30,16 @@ internal class IfStatementPass : Pass
             if (Walker.CurrentText != "if")
                 continue;
 
+            var ifIndex = Walker.CurrentIndex;
             if (Walker.MoveNext(1))
             {
                 var expressionWalker = new ExpressionWalker(Walker, Context);
                 expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
+
+                // In such case ConsumeExpr leaves at second if, which we skip when performing MoveNext
+                // if (A) if (B)
+                if (Walker.IsSpecificText("if") && Walker.CurrentIndex > ifIndex)
+                    Walker.MoveBehind();
             }
         } while (Walker.MoveNext());
 
