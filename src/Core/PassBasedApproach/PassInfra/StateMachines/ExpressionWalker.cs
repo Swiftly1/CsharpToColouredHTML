@@ -23,6 +23,7 @@ public enum ExpressionWalkState
     Generics,
     CallParameters,
     ParamChain,
+    String
 }
 
 
@@ -70,13 +71,13 @@ internal class ExpressionWalker
 
             var current = Walker.CurrentNode;
 
-            if (IsSpecificText(current, ";"))
+            if (Walker.IsSpecificText(";"))
                 break;
 
-            if (IsSpecificText(current, "("))
+            if (Walker.IsSpecificText("("))
                 parenthesisCounter++;
 
-            if (IsSpecificText(current, ")"))
+            if (Walker.IsSpecificText(")"))
                 parenthesisCounter--;
 
             if (parenthesisCounter < 0)
@@ -88,17 +89,17 @@ internal class ExpressionWalker
 
                 if (!hasNext)
                 {
-                    if (IsSpecificText(current, "new"))
+                    if (Walker.IsSpecificText("new"))
                     {
                         foundColours.Add((current, NodeColors.Keyword));
                         break;
                     }
-                    else if (IsSpecificText(current, "base"))
+                    else if (Walker.IsSpecificText("base"))
                     {
                         foundColours.Add((current, NodeColors.Keyword));
                         break;
                     }
-                    else if (IsSpecificText(current, "this"))
+                    else if (Walker.IsSpecificText("this"))
                     {
                         foundColours.Add((current, NodeColors.Keyword));
                         break;
@@ -119,10 +120,10 @@ internal class ExpressionWalker
                         break;
                     }
                 }
-                else if (IsSpecificText(current, "new"))
+                else if (Walker.IsSpecificText("new"))
                 {
                     // new()
-                    if (IsSpecificText(next, "("))
+                    if (Walker.IsSpecificText(next, "("))
                     {
                         currentState = ExpressionWalkState.CallParameters;
                         continue;
@@ -132,12 +133,17 @@ internal class ExpressionWalker
                     isNew = true;
                     continue;
                 }
-                else if (IsSpecificText(current, "base"))
+                else if (IsString(current))
+                {
+                    currentState = ExpressionWalkState.String;
+                    continue;
+                }
+                else if (Walker.IsSpecificText("base"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
                 }
-                else if (IsSpecificText(current, "this"))
+                else if (Walker.IsSpecificText("this"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
@@ -145,7 +151,7 @@ internal class ExpressionWalker
                 else if (IsOperator(current))
                 {
                     foundColours.Add((current, NodeColors.Operator));
-                    currentState = ExpressionWalkState.OperatorOrEnd;
+                    currentState = ExpressionWalkState.Chain;
                     continue;
                 }
                 else if (IsBuiltInType(current))
@@ -168,7 +174,7 @@ internal class ExpressionWalker
                     {
                         if (isNew)
                         {
-                            if (IsSpecificText(next, "(") || IsSpecificText(next, "{"))
+                            if (Walker.IsSpecificText(next, "(") || Walker.IsSpecificText(next, "{"))
                             {
                                 approach = ExpressionHint.Type;
                                 isNew = false;
@@ -180,9 +186,9 @@ internal class ExpressionWalker
                         }
                         else
                         {
-                            if (IsSpecificText(next, "("))
+                            if (Walker.IsSpecificText(next, "("))
                             {
-                                if (Walker.TryPeekBehind(out var prev, 1) && (IsSpecificText(prev, ".") || prev.IsGeneric))
+                                if (Walker.TryPeekBehind(out var prev, 1) && (Walker.IsSpecificText(prev, ".") || prev.IsGeneric))
                                 {
                                     if (!isNew)
                                     {
@@ -209,9 +215,13 @@ internal class ExpressionWalker
                             {
                                 approach = ExpressionHint.Method;
                             }
+                            else if (Walker.IsSpecificText(next, ")") && Walker.TryPeekBehind(out var typeOfCandidate, 2) && Walker.IsSpecificText(typeOfCandidate, "typeof"))
+                            {
+                                approach = ExpressionHint.Type;
+                            }
                             else
                             {
-                                var prevIsDot = Walker.TryPeekBehind(out var prevDot) && IsSpecificText(prevDot, ".");
+                                var prevIsDot = Walker.TryPeekBehind(out var prevDot) && Walker.IsSpecificText(prevDot, ".");
                                 if (prevIsDot)
                                     approach = ExpressionHint.Property;
                             }
@@ -220,12 +230,15 @@ internal class ExpressionWalker
 
                     Classify(current, approach, foundColours, tabsDepth: tabsDepth);
 
+
+                    if (castDetected && Walker.TryPeekAhead(out var newNext) && Walker.IsSpecificText(newNext, ")"))
+                    {
+                        parenthesisCounter--;
+                        Walker.MoveNext();
+                    }
+
                     // if 'abc()' then expect operator, else
                     // abc(5) expect chain
-
-                    if (castDetected && Walker.TryPeekAhead(out var newNext) && IsSpecificText(newNext, ")"))
-                        Walker.MoveNext();
-
                     currentState = approach switch
                     {
                         ExpressionHint.Method => next.IsGeneric ? ExpressionWalkState.Generics : ExpressionWalkState.CallParameters,
@@ -235,14 +248,24 @@ internal class ExpressionWalker
 
                     continue;
                 }
-                else if (IsSpecificText(current, "("))
+                else if (Walker.IsSpecificText("("))
                 {
                     currentState = ExpressionWalkState.Chain;
                     continue;
                 }
-                else if (IsSpecificText(current, "null"))
+                else if (Walker.IsSpecificText("null"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
+                    continue;
+                }
+                else if (Walker.IsSpecificText("await"))
+                {
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else if (Walker.IsSpecificText("typeof"))
+                {
+                    currentState = ExpressionWalkState.Chain;
                     continue;
                 }
                 else
@@ -252,14 +275,14 @@ internal class ExpressionWalker
             }
             else if (currentState == ExpressionWalkState.OperatorOrEnd)
             {
-                if (IsSpecificText(current, ","))
+                if (Walker.IsSpecificText(","))
                 {
                     currentState = ExpressionWalkState.Chain;
                     continue;
                 }
-                else if (IsSpecificText(current, "("))
+                else if (Walker.IsSpecificText("("))
                 {
-                    if (Walker.TryPeekAhead(out var next) && IsSpecificText(next, ")"))
+                    if (Walker.TryPeekAhead(out var next) && Walker.IsSpecificText(next, ")"))
                     {
                         currentState = ExpressionWalkState.OperatorOrEnd;
                     }
@@ -269,17 +292,22 @@ internal class ExpressionWalker
                     }
                     continue;
                 }
-                else if (IsSpecificText(current, ")"))
+                else if (Walker.IsSpecificText(")"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
                 }
-                else if (IsSpecificText(current, "["))
+                else if (Walker.IsSpecificText("!"))
+                {
+                    currentState = ExpressionWalkState.OperatorOrEnd;
+                    continue;
+                }
+                else if (Walker.IsSpecificText("["))
                 {
                     currentState = ExpressionWalkState.Chain;
                     continue;
                 }
-                else if (IsSpecificText(current, "]"))
+                else if (Walker.IsSpecificText("]"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
@@ -297,6 +325,16 @@ internal class ExpressionWalker
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
                 }
+                else if (IsString(current))
+                {
+                    currentState = ExpressionWalkState.String;
+                    continue;
+                }
+                else if (Walker.IsSpecificText("}") && Walker.TryPeekAhead(out var stringCandidate) && IsString(stringCandidate))
+                {
+                    currentState = ExpressionWalkState.String;
+                    continue;
+                }
                 else
                 {
                     break;
@@ -304,16 +342,16 @@ internal class ExpressionWalker
             }
             else if (currentState == ExpressionWalkState.CallParameters)
             {
-                if (IsSpecificText(current, "("))
+                if (Walker.IsSpecificText("("))
                 {
-                    if (Walker.TryPeekAhead(out var next) && IsSpecificText(next, ")"))
+                    if (Walker.TryPeekAhead(out var next) && Walker.IsSpecificText(next, ")"))
                         currentState = ExpressionWalkState.OperatorOrEnd;
                     else
                         currentState = ExpressionWalkState.Chain;
 
                     continue;
                 }
-                else if (IsSpecificText(current, ")"))
+                else if (Walker.IsSpecificText(")"))
                 {
                     currentState = ExpressionWalkState.OperatorOrEnd;
                     continue;
@@ -328,6 +366,34 @@ internal class ExpressionWalker
                 var typeWalker = new TypeWalker(new NodeEnumerationHelper(Walker.CurrentNode.Nodes), Context);
                 typeWalker.ConsumeTypeAhead(TypeWalkState.GenericsDotOrEnd, TypeWalkMode.Default, tabsDepth + 2);
                 currentState = ExpressionWalkState.OperatorOrEnd;
+                continue;
+            }
+            else if (currentState == ExpressionWalkState.String)
+            {
+                if (IsString(current))
+                {
+                    currentState = ExpressionWalkState.String;
+                    continue;
+                }
+                else if (Walker.IsSpecificText("{"))
+                {
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else if (Walker.IsSpecificText(")"))
+                {
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else if (Walker.IsSpecificText(","))
+                {
+                    currentState = ExpressionWalkState.Chain;
+                    continue;
+                }
+                else
+                {
+                    break;
+                }
                 continue;
             }
 
@@ -577,7 +643,7 @@ internal class ExpressionWalker
         var counterOnTheRightSide = 0;
         var indexAhead = 1;
 
-        while (Walker.TryPeekAhead(out var nodeAhead, indexAhead) && IsSpecificText(nodeAhead, ")"))
+        while (Walker.TryPeekAhead(out var nodeAhead, indexAhead) && Walker.IsSpecificText(nodeAhead, ")"))
         {
             counterOnTheRightSide++;
             indexAhead++;
@@ -591,7 +657,7 @@ internal class ExpressionWalker
 
         var indexBehind = 1;
 
-        while (Walker.TryPeekBehind(out var nodeBehind, indexBehind) && IsSpecificText(nodeBehind, "("))
+        while (Walker.TryPeekBehind(out var nodeBehind, indexBehind) && Walker.IsSpecificText(nodeBehind, "("))
         {
             counterOnTheRightSide--;
             indexBehind++;
@@ -612,13 +678,16 @@ internal class ExpressionWalker
         if (IsOperator(nodeAfter))
             return false;
 
-        if (IsOperator(nodeBefore) && !IsSpecificText(nodeBefore, "="))
+        if (IsOperator(nodeBefore) && !Walker.IsSpecificText(nodeBefore, "="))
             return false;
 
         if (LooksLikeVariableUsage(nodeAfter))
             return true;
 
-        if (IsSpecificText(nodeAfter, "("))
+        if (Walker.IsSpecificText(nodeAfter, "("))
+            return true;
+
+        if (Walker.IsSpecificText(nodeAfter, "await"))
             return true;
 
         return false;
@@ -657,7 +726,13 @@ internal class ExpressionWalker
         .ClassificationType
         .EqualsAnyOf(ClassificationTypeNames.Operator, ClassificationTypeNames.OperatorOverloaded);
 
-    private bool IsSpecificText(Node node, string text) => !node.IsChain && node.Text == text;
+    private bool IsString(Node node) => !node.IsChain &&
+        node
+        .ClassificationType
+        .EqualsAnyOf(
+            ClassificationTypeNames.StringLiteral,
+            ClassificationTypeNames.StringEscapeCharacter,
+            ClassificationTypeNames.VerbatimStringLiteral);
 
     private bool HasValidClassification(Node node)
     {

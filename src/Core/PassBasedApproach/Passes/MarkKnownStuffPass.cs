@@ -38,6 +38,14 @@ internal class MarkKnownStuffPass : Pass
                 if (Walker.CC == ClassificationTypeNames.PropertyName)
                     alreadyMarked = false;
 
+                if (Walker.CC == ClassificationTypeNames.ClassName)
+                {
+                    var result = Context.NameResolver.IsPopular(Walker.CurrentNode);
+
+                    if (result.Success)
+                        simpleColour = result.Color;
+                }
+
                 Context.MarkNodeAs(Walker.CurrentNode, simpleColour, alreadyMarked);
                 continue;
             }

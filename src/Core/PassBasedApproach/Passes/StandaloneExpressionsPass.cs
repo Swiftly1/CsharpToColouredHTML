@@ -1,5 +1,6 @@
 ﻿using CsharpToColouredHTML.Core.Nodes;
 using CsharpToColouredHTML.Core.Miscs;
+using Microsoft.CodeAnalysis.Classification;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
 using CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Enumeration;
 
@@ -23,7 +24,16 @@ internal class StandaloneExpressionsPass(SharedPassContext ctx) : Pass(ctx)
                     continue;
             }
 
-            if (Walker.TryPeekBehind(out var separator))
+            var lookBehindIndex = 1;
+            Node separator = null;
+
+            // Skip Comments
+            do
+            {
+                Walker.TryPeekBehind(out separator, lookBehindIndex++);
+            } while (separator != null && separator.ClassificationType == ClassificationTypeNames.Comment);
+
+            if (separator != null)
             {
                 if (separator.IsChain)
                     continue;

@@ -1,26 +1,26 @@
 ﻿using CsharpToColouredHTML.Core.Miscs;
 using CsharpToColouredHTML.Core.Nodes;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.TypeOf;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ForEach;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.Functions;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PreFlight;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.Attributes;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PrintNodes;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ReturnType;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.Inheritance;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.RecordsArgs;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ThisKeyword;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionArgs;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionType;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.MarkKnownStuff;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PropertyAccess;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.UsingInstruction;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ObjectInitializer;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.EventsRegistration;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.VariableAssignment;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ForEach;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ForLoop;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionArgs;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.Functions;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionType;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.Inheritance;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.MarkKnownStuff;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ObjectInitializer;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PreFlight;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PrintNodes;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PropertyAccess;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.RecordsArgs;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ReturnType;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.StandaloneFunctionCalls;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.StandaloneNamedArgs;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.StringInterpolation;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.StandaloneFunctionCalls;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ThisKeyword;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.UsingInstruction;
+using CsharpToColouredHTML.Core.PassBasedApproach.Passes.VariableAssignment;
 
 namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra;
 
@@ -142,8 +142,9 @@ internal class PassManager
         pm.RegisterPass(new RecordsArgsPass(pm.SharedPassContext));
         pm.RegisterPass(new PropertyAccessPass(pm.SharedPassContext));
         pm.RegisterPass(new ObjectInitializerPass(pm.SharedPassContext));
-        pm.RegisterPass(new TypeOfPass(pm.SharedPassContext));
         pm.RegisterPass(new ThisKeywordPass(pm.SharedPassContext));
+
+        pm.RegisterPass(new ForLoopPass(pm.SharedPassContext));
 
         // Casual Expressions
         pm.RegisterPass(new EventsRegistrationPass(pm.SharedPassContext));

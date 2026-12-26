@@ -1,6 +1,7 @@
 ﻿using CsharpToColouredHTML.Core.Miscs;
 using CsharpToColouredHTML.Core.Nodes;
 using Microsoft.CodeAnalysis.Classification;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace CsharpToColouredHTML.Core.PassBasedApproach.PassInfra.Helpers;
 
@@ -136,12 +137,10 @@ internal class NameResolver
         return TryResolveClassOrStructName(node).Color;
     }
 
-    public (bool Success, string Color) TryResolveClassOrStructName(Node node)
+    public (bool Success, string Color) IsPopular(Node node)
     {
-        var checkResult = IsAlreadyClassOrStruct(node);
-
-        if (checkResult.Success)
-            return checkResult;
+        if (node.IsChain)
+            return (false, string.Empty);
 
         var text = node.Text;
 
@@ -153,6 +152,23 @@ internal class NameResolver
 
         if (IsPopularEnum(text) || text.EndsWith("Enum"))
             return (true, NodeColors.EnumName);
+
+        return (false, string.Empty);
+    }
+
+    public (bool Success, string Color) TryResolveClassOrStructName(Node node)
+    {
+        var checkResult = IsAlreadyClassOrStruct(node);
+
+        if (checkResult.Success)
+            return checkResult;
+
+        var text = node.Text;
+
+        var isPopular = IsPopular(node);
+
+        if (isPopular.Success)
+            return (true, isPopular.Color);
 
         if (Context.FoundClasses.Contains(text))
             return (true, NodeColors.Class);

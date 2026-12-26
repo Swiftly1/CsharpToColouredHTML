@@ -9,6 +9,10 @@ internal class NodeEnumerationHelper : EnumerationHelper<Node>
 
     }
 
+    public bool IsSpecificText(Node node, string text) => !node.IsChain && node.Text == text;
+
+    public bool IsSpecificText(string text) => !CurrentNode.IsChain && CurrentNode.Text == text;
+
     public string CurrentText => Nodes[CurrentIndex].IsChain ? "Chain" : Nodes[CurrentIndex].Text;
 
     // Current Classification - "CC" in short because it is used very often.
