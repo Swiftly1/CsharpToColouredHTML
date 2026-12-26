@@ -12,7 +12,6 @@ using CsharpToColouredHTML.Core.PassBasedApproach.Passes.RecordsArgs;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.ThisKeyword;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionArgs;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.FunctionType;
-using CsharpToColouredHTML.Core.PassBasedApproach.Passes.CastDetection;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.MarkKnownStuff;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.PropertyAccess;
 using CsharpToColouredHTML.Core.PassBasedApproach.Passes.UsingInstruction;
@@ -131,7 +130,7 @@ internal class PassManager
         pm.RegisterPass(new AttributesPass(pm.SharedPassContext));
         pm.RegisterPass(new InheritancePass(pm.SharedPassContext));
         pm.RegisterPass(new ClassMemberTypePass(pm.SharedPassContext));
-        // pm.RegisterPass(new GenericsMarkerPass(pm.SharedPassContext));
+
         pm.RegisterPass(new ReturnTypePass(pm.SharedPassContext));
         pm.RegisterPass(new IfStatementPass(pm.SharedPassContext));
         pm.RegisterPass(new UsingInstructionPass(pm.SharedPassContext));
@@ -145,7 +144,6 @@ internal class PassManager
         pm.RegisterPass(new ObjectInitializerPass(pm.SharedPassContext));
         pm.RegisterPass(new TypeOfPass(pm.SharedPassContext));
         pm.RegisterPass(new ThisKeywordPass(pm.SharedPassContext));
-        pm.RegisterPass(new CastDetectionPass(pm.SharedPassContext));
 
         // Casual Expressions
         pm.RegisterPass(new EventsRegistrationPass(pm.SharedPassContext));
@@ -153,10 +151,6 @@ internal class PassManager
 
         pm.RegisterPass(new StandaloneNamedArgsPass(pm.SharedPassContext));
         pm.RegisterPass(new StringInterpolationPass(pm.SharedPassContext));
-
-        //
-
-        pm.RegisterPass(new FixDoubleLocalNamePass(pm.SharedPassContext));
 
         return pm;
     }

@@ -110,7 +110,7 @@ internal class ExpressionWalker
                     }
                     else if (HasValidClassification(current))
                     {
-                        Classify(current, ExpressionHint.Default, foundColours);
+                        Classify(current, ExpressionHint.Default, foundColours, tabsDepth: tabsDepth);
                         break;
                     }
                     else
@@ -194,10 +194,7 @@ internal class ExpressionWalker
                                     approach = ExpressionHint.Method;
                                 }
                             }
-                            // cast like: (TestQ.Home)h;
-                            else if (IsSpecificText(next, ")") &&
-                                Walker.TryPeekBehind(out var prev, 1) && IsSpecificText(prev, "(") &&
-                                Walker.TryPeekAhead(out var next2, 2) && LooksLikeVariableUsage(next2))
+                            else if (CastDetected())
                             {
                                 approach = ExpressionHint.Type;
                                 castDetected = true;
@@ -221,7 +218,7 @@ internal class ExpressionWalker
                         }
                     }
 
-                    Classify(current, approach, foundColours);
+                    Classify(current, approach, foundColours, tabsDepth: tabsDepth);
 
                     // if 'abc()' then expect operator, else
                     // abc(5) expect chain
@@ -342,13 +339,13 @@ internal class ExpressionWalker
         return foundColours.Any();
     }
 
-    private bool Classify(Node node, ExpressionHint hint, List<(Node Node, string Colour)> foundColours)
+    private bool Classify(Node node, ExpressionHint hint, List<(Node Node, string Colour)> foundColours, int tabsDepth = 0)
     {
-        Logger.Info($"Classify: {node}");
+        Logger.Info($"Classify: {node}", tabsDepth);
 
         if (node.IsChain)
         {
-            return ClassifyChain(node.Nodes, hint, foundColours);
+            return ClassifyChain(node.Nodes, hint, foundColours, tabsDepth: tabsDepth);
         }
         else
         {
@@ -375,7 +372,7 @@ internal class ExpressionWalker
         return false;
     }
 
-    private bool ClassifyChain(List<Node> nodes, ExpressionHint hint, List<(Node Node, string Colour)> foundColours)
+    private bool ClassifyChain(List<Node> nodes, ExpressionHint hint, List<(Node Node, string Colour)> foundColours, int tabsDepth = 0)
     {
         var initialAmount = foundColours.Count;
 
@@ -452,7 +449,7 @@ internal class ExpressionWalker
                 }
                 else if (i > rootIndex)
                 {
-                    var result = Context.NameResolver.ResolveVariable(current).Colour;
+                    var result = Context.NameResolver.ResolveVariable(current, true).Colour;
                     foundColours.Add((current, result));
                 }
                 else if (i == rootIndex)
@@ -474,9 +471,18 @@ internal class ExpressionWalker
         else
         {
             var canBeClass = true;
+            var mustBeProperty = false;
+
             for (int i = 0; i < remaining.Count; i++)
             {
                 Node? current = remaining[i];
+
+                if (current.Text.EqualsAnyOf("this", "base"))
+                {
+                    canBeClass = false;
+                    mustBeProperty = true;
+                    continue;
+                }
 
                 if (!current.Text.FirstCharIsUpper() || current.Text.StartsWith("_"))
                 {
@@ -485,14 +491,14 @@ internal class ExpressionWalker
 
                 if (canBeClass)
                 {
-                    if (remaining.Count >= 2 && ((i+1) < remaining.Count))
+                    if (remaining.Count >= 2 && ((i + 1) < remaining.Count))
                     {
                         var classAttempt = Context.NameResolver.TryResolveClassOrStructName(remaining[i + 1]);
 
                         if (classAttempt.Success)
                         {
                             foundColours.Add((current, NodeColors.Namespace));
-                            foundColours.Add((remaining[i+1], classAttempt.Color));
+                            foundColours.Add((remaining[i + 1], classAttempt.Color));
                             i++;
                             continue;
                         }
@@ -516,8 +522,16 @@ internal class ExpressionWalker
                 }
                 else
                 {
-                    var result = Context.NameResolver.ResolveVariable(current).Colour;
-                    foundColours.Add((current, result));
+                    if (mustBeProperty)
+                    {
+                        var result = Context.NameResolver.ResolveVariable(current, true).Colour;
+                        foundColours.Add((current, result));
+                    }
+                    else
+                    {
+                        var result = Context.NameResolver.ResolveVariable(current).Colour;
+                        foundColours.Add((current, result));
+                    }
                 }
             }
         }
@@ -556,6 +570,58 @@ internal class ExpressionWalker
         }
 
         return (rootId, CA);
+    }
+
+    private bool CastDetected()
+    {
+        var counterOnTheRightSide = 0;
+        var indexAhead = 1;
+
+        while (Walker.TryPeekAhead(out var nodeAhead, indexAhead) && IsSpecificText(nodeAhead, ")"))
+        {
+            counterOnTheRightSide++;
+            indexAhead++;
+        }
+
+        if (!Walker.TryPeekAhead(out var nodeAfter, indexAhead))
+            return false;
+
+        if (counterOnTheRightSide < 1)
+            return false;
+
+        var indexBehind = 1;
+
+        while (Walker.TryPeekBehind(out var nodeBehind, indexBehind) && IsSpecificText(nodeBehind, "("))
+        {
+            counterOnTheRightSide--;
+            indexBehind++;
+
+            if (counterOnTheRightSide < 1)
+                break;
+        }
+
+        if (counterOnTheRightSide > 0)
+            return false;
+
+        if (!Walker.TryPeekBehind(out var nodeBefore, indexBehind))
+            return false;
+
+        if (nodeBefore == null || nodeAfter == null)
+            return false;
+
+        if (IsOperator(nodeAfter))
+            return false;
+
+        if (IsOperator(nodeBefore) && !IsSpecificText(nodeBefore, "="))
+            return false;
+
+        if (LooksLikeVariableUsage(nodeAfter))
+            return true;
+
+        if (IsSpecificText(nodeAfter, "("))
+            return true;
+
+        return false;
     }
 
     private static readonly string[] _expressionValidCCsVariables =

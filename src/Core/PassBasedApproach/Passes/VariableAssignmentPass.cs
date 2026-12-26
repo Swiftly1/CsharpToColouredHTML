@@ -29,12 +29,15 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
             if (!Walker.MoveNext())
                 continue;
 
+            Logger.Info("");
+            Logger.Info("VariableAssignment Attempt:");
+
             // Test test = new Test();
             // Perform marking if this ISNT "new" instance, because "new" instances should
             // be already marked in NewInstancesPass
 
             var expressionWalker = new ExpressionWalker(Walker, Context);
-            expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
+            expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default, tabsDepth: 2);
 
             var afterIndex = Walker.CurrentIndex;
             // int a = 5>>;<< anchor index
@@ -50,12 +53,12 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
                 {
                     var typeEnumeration = new NodeEnumerationHelper(Walker.CurrentNode.Nodes);
                     var typeWalker = new TypeWalker(typeEnumeration, Context);
-                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
+                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default, tabsDepth: 2);
                 }
                 else
                 {
                     var typeWalker = new TypeWalker(Walker, Context);
-                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default);
+                    typeWalker.ConsumeTypeAhead(TypeWalkState.TypeName, TypeWalkMode.Default, tabsDepth: 2);
                 }
             }
             else if (diff == 1 && assignmentIndex > 0)
@@ -64,7 +67,7 @@ internal class VariableAssignmentPass(SharedPassContext ctx) : Pass(ctx)
                 if (Walker.CurrentNode.IsChain)
                 {
                     var leftSideExpressionWalker = new ExpressionWalker(Walker, Context);
-                    leftSideExpressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
+                    leftSideExpressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default, tabsDepth: 2);
                 }
                 else
                 {
