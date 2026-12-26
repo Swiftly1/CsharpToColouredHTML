@@ -20,7 +20,7 @@ internal class StandaloneExpressionsPass(SharedPassContext ctx) : Pass(ctx)
         {
             if (!Walker.CurrentNode.IsChain)
             {
-                if (!Walker.CurrentText.EqualsAnyOf("new", "base") && Walker.CurrentNode.Colour != NodeColors.DefaultColour)
+                if (!Walker.CurrentText.EqualsAnyOf("new", "base", "typeof") && Walker.CurrentNode.Colour != NodeColors.DefaultColour)
                     continue;
             }
 
