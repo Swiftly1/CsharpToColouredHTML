@@ -17,8 +17,7 @@ internal class ForeachPass : Pass
 
     public override PassResult Run(List<Node> input)
     {
-        var flattenNodes = NodeChaining.FlattenNodes(input);
-        Walker = new NodeEnumerationHelper(flattenNodes);
+        Walker = new NodeEnumerationHelper(input);
 
         do
         {
@@ -31,7 +30,7 @@ internal class ForeachPass : Pass
             if (Walker.MoveNext(2))
             {
                 var expressionWalker = new ExpressionWalker(Walker, Context);
-                if (Walker.CurrentText != "var")
+                if (!Walker.IsChain && Walker.CurrentText != "var")
                 {
                     expressionWalker.ConsumeExpressionAhead(ExpressionWalkState.Chain, ExpressionWalkMode.Default);
                 }
@@ -39,7 +38,7 @@ internal class ForeachPass : Pass
                 if (!Walker.MoveNext())
                     continue;
 
-                if (!Walker.MoveNext() || Walker.CurrentNode.Text != "in")
+                if (!Walker.MoveNext() || (!Walker.IsChain && Walker.CurrentText != "in"))
                     continue;
 
                 if (!Walker.MoveNext())
